@@ -130,6 +130,29 @@ async function urlFotoBanyak(paths: string[]) {
   }
   return map;
 }
+// Simpan foto JPEG (data URL) ke bucket "foto". Mengembalikan path, atau null bila tidak ada foto.
+async function simpanJpeg(dataUrl: unknown, path: string, maxByte = 3 * 1024 * 1024): Promise<string | null> {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl ?? ""));
+  if (!m) return null;
+  const bin = Uint8Array.from(atob(m[1]), (ch) => ch.charCodeAt(0));
+  if (bin.length > maxByte) gagal("Ukuran foto terlalu besar.");
+  if (bin[0] !== 0xff || bin[1] !== 0xd8) gagal("Format foto tidak dikenali.");
+  const up = await db.storage.from("foto").upload(path, bin, { contentType: "image/jpeg" });
+  if (up.error) gagal("Foto gagal disimpan.");
+  return path;
+}
+
+// ---------- wajah ----------
+// Vektor wajah 128 angka dari face-api (dihitung di HP pegawai). Null bila tidak valid.
+function vektorWajah(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length !== 128) return null;
+  const out = v.map(Number);
+  return out.every((x) => Number.isFinite(x) && Math.abs(x) < 2) ? out : null;
+}
+const jarakWajah = (a: number[], b: number[]) => Math.sqrt(a.reduce((t, x, i) => t + (x - b[i]) ** 2, 0));
+const cekWajahAktif = (s: Record<string, string>) => s.wajah_cek !== "0";
+const ambangWajah = (s: Record<string, string>) => { const x = +s.wajah_ambang; return x > 0.2 && x < 1 ? x : 0.55; };
+
 async function cutiTerpakai(pid: number, ym: string) {
   const { count } = await db.from("absensi").select("*", { count: "exact", head: true })
     .eq("pegawai_id", pid).eq("status", "Cuti").gte("tanggal", ym + "-01").lte("tanggal", ym + "-31");
@@ -154,7 +177,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
   async info() {
     const s = await pengaturan();
     const { count } = await db.from("admin_akun").select("*", { count: "exact", head: true });
-    return { serverMs: Date.now(), tz: TZ, nama: s.nama_instansi, daftar_buka: s.daftar_buka === "1", admin_ada: (count ?? 0) > 0 };
+    return { serverMs: Date.now(), tz: TZ, nama: s.nama_instansi, daftar_buka: s.daftar_buka === "1", wajah_cek: cekWajahAktif(s), admin_ada: (count ?? 0) > 0 };
   },
 
   async daftar(b, c) {
@@ -168,11 +191,21 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const h = await sha256(b.device);
     const dipakai = await q(db.from("pegawai").select("nama").eq("device_hash", h).maybeSingle());
     if (dipakai) gagal(`HP ini sudah terdaftar untuk akun ${dipakai.nama}. Setiap pegawai mendaftar dari HP masing-masing.`);
+    const wajah = vektorWajah(b.wajah);
+    if (cekWajahAktif(s)) {
+      if (!b.setuju_wajah) gagal("Centang persetujuan penyimpanan foto wajah.");
+      if (!wajah) gagal("Foto wajah belum diambil atau wajah tidak terdeteksi. Ambil ulang foto wajah.");
+    }
     const otomatis = s.daftar_otomatis === "1";
     const kode = await kodeBaru();
     const p = await q(db.from("pegawai").insert({
       nama, no_hp: hp, kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: namaPerangkat(c.ua), device_at: new Date().toISOString(),
+      wajah, wajah_at: wajah ? new Date().toISOString() : null,
     }).select().single());
+    if (wajah) {
+      const fw = await simpanJpeg(b.foto_wajah, `wajah/${p.id}_${acak(4)}.jpg`, 1024 * 1024).catch(() => null);
+      if (fw) await q(db.from("pegawai").update({ foto_wajah: fw }).eq("id", p.id));
+    }
     return { kode, nama, otomatis, token: otomatis ? await buatSesi("pegawai", p.id) : null };
   },
 
@@ -207,6 +240,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       shift: daftarShift(s), toleransi: +(s.toleransi_menit || 0),
       lokasi: s.lokasi_lat && s.lokasi_lng ? { nama: s.lokasi_nama, lat: +s.lokasi_lat, lng: +s.lokasi_lng, radius: +s.lokasi_radius } : null,
       wajib_lokasi: s.wajib_lokasi === "1", wajib_foto: s.wajib_foto === "1", nama_tempat: s.lokasi_nama || s.nama_instansi,
+      wajah_cek: cekWajahAktif(s),
       jatah_cuti: jatah, sisa_cuti: Math.max(0, jatah - await cutiTerpakai(p.id, n.ym)),
     };
   },
@@ -230,16 +264,30 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       if (jarak === null) gagal("Lokasi GPS belum terbaca. Aktifkan GPS dan izinkan akses lokasi.");
       if (jarak! > +s.lokasi_radius) gagal(`Anda berada ${Math.round(jarak!)} m dari ${s.lokasi_nama}. Absen hanya bisa dalam radius ${s.lokasi_radius} m.`);
     }
-    let foto: string | null = null;
-    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.foto ?? ""));
-    if (m) {
-      const bin = Uint8Array.from(atob(m[1]), (ch) => ch.charCodeAt(0));
-      if (bin.length > 3 * 1024 * 1024) gagal("Ukuran foto terlalu besar.");
-      if (bin[0] !== 0xff || bin[1] !== 0xd8) gagal("Format foto tidak dikenali.");
-      foto = `${n.ym}/${n.tgl.replace(/-/g, "")}_${n.jam.replace(/:/g, "")}_${p.id}_${aksi}_${acak(3)}.jpg`;
-      const up = await db.storage.from("foto").upload(foto, bin, { contentType: "image/jpeg" });
-      if (up.error) gagal("Foto gagal disimpan.");
-    } else if (s.wajib_foto === "1") gagal("Foto wajib diambil sebelum absen.");
+    const foto = await simpanJpeg(b.foto, `${n.ym}/${n.tgl.replace(/-/g, "")}_${n.jam.replace(/:/g, "")}_${p.id}_${aksi}_${acak(3)}.jpg`);
+    if (!foto && s.wajib_foto === "1") gagal("Foto wajib diambil sebelum absen.");
+
+    // Verifikasi wajah: tidak menolak absen, hanya menandai untuk diperiksa admin.
+    let wSkor: number | null = null, wFlag: string | null = null, wPesan = "";
+    if (foto && cekWajahAktif(s)) {
+      const v = vektorWajah(b.wajah);
+      if (!v) {
+        wFlag = teks(b.wajah_info, 100) || "wajah tidak terdeteksi";
+        wPesan = " Wajah tidak terbaca di foto, absen ditandai untuk diperiksa admin.";
+      } else if (!p.wajah) {
+        // Pegawai lama / ditambah admin: selfie absen pertama dijadikan acuan wajah.
+        const fw = `wajah/${p.id}_${acak(4)}.jpg`;
+        const cp = await db.storage.from("foto").copy(foto, fw);
+        await q(db.from("pegawai").update({ wajah: v, foto_wajah: cp.error ? null : fw, wajah_at: new Date().toISOString() }).eq("id", p.id));
+        wFlag = "acuan wajah baru, mohon dicek";
+      } else {
+        wSkor = Math.round(jarakWajah(v, p.wajah) * 1000) / 1000;
+        if (wSkor > ambangWajah(s)) {
+          wFlag = "wajah tidak cocok dengan foto pendaftaran";
+          wPesan = " Wajah kurang mirip dengan foto pendaftaran, absen ditandai untuk diperiksa admin.";
+        }
+      }
+    }
     const ket = teks(b.keterangan);
     if (aksi === "masuk") {
       const sh = daftarShift(s) as Record<string, string[]>;
@@ -248,15 +296,17 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         pegawai_id: p.id, tanggal: n.tgl, status: "Hadir", jam_masuk: n.jam, keterangan: ket, ip_masuk: c.ip, foto_masuk: foto,
         lat_masuk: lat, lng_masuk: lng, akurasi_masuk: akurasi, jarak_masuk: jarak, gps_flag_masuk: flag,
         shift: b.shift, jadwal_masuk: sh[b.shift][0], jadwal_pulang: sh[b.shift][1],
+        wajah_skor_masuk: wSkor, wajah_flag_masuk: wFlag,
       }));
-      return { pesan: `Absen masuk shift ${b.shift} tercatat pukul ${n.jam.slice(0, 5)}. Selamat bekerja!` };
+      return { pesan: `Absen masuk shift ${b.shift} tercatat pukul ${n.jam.slice(0, 5)}. Selamat bekerja!` + wPesan, peringatan: !!wPesan };
     }
     const ketBaru = [absen.keterangan, ket].filter(Boolean).join(" | ");
     await q(db.from("absensi").update({
       jam_pulang: n.jam, ip_pulang: c.ip, keterangan: ketBaru, foto_pulang: foto,
       lat_pulang: lat, lng_pulang: lng, akurasi_pulang: akurasi, jarak_pulang: jarak, gps_flag_pulang: flag,
+      wajah_skor_pulang: wSkor, wajah_flag_pulang: wFlag,
     }).eq("id", absen.id));
-    return { pesan: `Absen pulang tercatat pukul ${n.jam.slice(0, 5)}. Terima kasih, hati-hati di jalan!` };
+    return { pesan: `Absen pulang tercatat pukul ${n.jam.slice(0, 5)}. Terima kasih, hati-hati di jalan!` + wPesan, peringatan: !!wPesan };
   },
 
   async cuti_sakit(b, c) {
@@ -314,11 +364,14 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       akhir = new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
     }
     const [pegawai, absensi, s] = await Promise.all([
-      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at").order("nama")),
+      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at").order("nama")),
       q(db.from("absensi").select("*").gte("tanggal", awal).lte("tanggal", akhir).order("tanggal")),
       pengaturan(),
     ]);
-    const foto = b.foto ? await urlFotoBanyak(absensi.flatMap((r: any) => [r.foto_masuk, r.foto_pulang])) : {};
+    const foto = b.foto || b.foto_wajah ? await urlFotoBanyak([
+      ...(b.foto ? absensi.flatMap((r: any) => [r.foto_masuk, r.foto_pulang]) : []),
+      ...pegawai.map((p: any) => p.foto_wajah),
+    ]) : {};
     return { hari_ini: n.tgl, jam: n.jam, bulan, tahun, awal, akhir, pegawai, absensi, pengaturan: s, foto };
   },
   async admin_pegawai(b) {
@@ -333,8 +386,19 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         return { pesan: `Pegawai ${nama} ditambahkan. Kode absen: ${kode} (berikan ke pegawai).` };
       }
       case "setujui": await q(db.from("pegawai").update({ aktif: true, pending: false }).eq("id", id).eq("pending", true)); return { pesan: "Pendaftaran disetujui. Pegawai sudah bisa absen dari HP-nya." };
-      case "tolak": await q(db.from("pegawai").delete().eq("id", id).eq("pending", true)); return { pesan: "Pendaftaran ditolak dan dihapus." };
+      case "tolak": {
+        const pw = await q(db.from("pegawai").select("foto_wajah").eq("id", id).eq("pending", true).maybeSingle());
+        if (pw?.foto_wajah) await db.storage.from("foto").remove([pw.foto_wajah]);
+        await q(db.from("pegawai").delete().eq("id", id).eq("pending", true));
+        return { pesan: "Pendaftaran ditolak dan dihapus." };
+      }
       case "reset_hp": await q(db.from("pegawai").update({ device_hash: null, device_info: null, device_at: null }).eq("id", id)); await q(db.from("sesi").delete().eq("peran", "pegawai").eq("ref_id", id)); return { pesan: "HP pegawai direset. Akun akan terikat ke HP berikutnya yang dipakai login." };
+      case "reset_wajah": {
+        const p = await q(db.from("pegawai").select("foto_wajah").eq("id", id).maybeSingle());
+        if (p?.foto_wajah) await db.storage.from("foto").remove([p.foto_wajah]);
+        await q(db.from("pegawai").update({ wajah: null, foto_wajah: null, wajah_at: null }).eq("id", id));
+        return { pesan: "Acuan wajah dihapus. Selfie absen berikutnya akan menjadi acuan wajah baru." };
+      }
       case "kode_baru": { const k = await kodeBaru(); await q(db.from("pegawai").update({ kode: k }).eq("id", id)); return { pesan: `Kode absen baru: ${k}. Kode lama tidak bisa dipakai lagi.` }; }
       case "ubah":
         if (!nama) gagal("Nama wajib diisi.");
@@ -343,7 +407,8 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         return { pesan: `Data ${nama} disimpan.` };
       case "hapus": {
         const rows = await q(db.from("absensi").select("foto_masuk,foto_pulang").eq("pegawai_id", id));
-        const f = rows.flatMap((r: any) => [r.foto_masuk, r.foto_pulang]).filter(Boolean);
+        const pw = await q(db.from("pegawai").select("foto_wajah").eq("id", id).maybeSingle());
+        const f = [...rows.flatMap((r: any) => [r.foto_masuk, r.foto_pulang]), pw?.foto_wajah].filter(Boolean);
         for (let i = 0; i < f.length; i += 100) await db.storage.from("foto").remove(f.slice(i, i + 100));
         await q(db.from("pegawai").delete().eq("id", id));
         return { pesan: "Pegawai beserta seluruh data absennya dihapus." };
@@ -394,7 +459,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) gagal("Format koordinat salah. Contoh: 3.738584, 98.421916");
       out.lokasi_lat = m![1]; out.lokasi_lng = m![2];
     } else { out.lokasi_lat = ""; out.lokasi_lng = ""; }
-    for (const k of ["wajib_lokasi", "wajib_foto", "hanya_hp", "daftar_buka", "daftar_otomatis"]) out[k] = v[k] ? "1" : "0";
+    for (const k of ["wajib_lokasi", "wajib_foto", "hanya_hp", "daftar_buka", "daftar_otomatis", "wajah_cek"]) out[k] = v[k] ? "1" : "0";
     await q(db.from("pengaturan").upsert(Object.entries(out).map(([kunci, nilai]) => ({ kunci, nilai }))));
     return { pesan: "Pengaturan disimpan." };
   },

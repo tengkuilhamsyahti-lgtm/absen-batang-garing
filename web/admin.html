@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -100,6 +100,16 @@ function lihatFoto(url, judul) {
   document.getElementById('lbImg').src = url; document.getElementById('lbJudul').textContent = judul;
   document.getElementById('lightbox').showModal();
 }
+// Foto wajah pendaftaran (acuan) sebagai thumbnail; klik untuk perbesar.
+const fotoAcuan = (p, foto, cls = '') => {
+  const url = p.foto_wajah && foto[p.foto_wajah];
+  return url ? `<button type="button" class="thumb wajah-ref ${cls}" data-foto="${e(url)}" data-judul="${e(p.nama + ' · Foto wajah pendaftaran')}" title="Foto wajah pendaftaran"><img src="${e(url)}" alt="" loading="lazy"></button>` : '';
+};
+const teksWajah = (r, jenis) => {
+  const fl = r['wajah_flag_' + jenis], sk = r['wajah_skor_' + jenis];
+  if (fl) return fl + (sk !== null && sk !== undefined ? ' (skor ' + sk + ')' : '');
+  return sk !== null && sk !== undefined ? 'cocok (skor ' + sk + ')' : '';
+};
 const linkMaps = (la, lo) => 'https://www.google.com/maps?q=' + la + ',' + lo;
 const hariKerja = s => (s.hari_kerja || '1,2,3,4,5').split(',').map(Number);
 const daftarShift = s => ({ Siang: [s.siang_masuk || '10:00', s.siang_pulang || '18:00'], Malam: [s.malam_masuk || '18:00', s.malam_pulang || '00:00'] });
@@ -127,7 +137,9 @@ async function halHari(tgl) {
     const la = r['lat_' + jenis], lo = r['lng_' + jenis], ja = r['jarak_' + jenis], fl = r['gps_flag_' + jenis];
     return `<div class="shot">${url ? `<button type="button" class="thumb" data-foto="${e(url)}" data-judul="${e(p.nama + ' · ' + (jenis === 'masuk' ? 'Masuk ' : 'Pulang ') + jamPendek(jam))}"><img src="${e(url)}" alt="" loading="lazy"></button>` : ''}
       <div><strong>${jamPendek(jam)}</strong>${la !== null && lo !== null ? `<a class="dist ${ja !== null && ja > +s.lokasi_radius ? 'bad' : 'ok'}" href="${linkMaps(la, lo)}" target="_blank" rel="noopener">${ikon('pin')}${ja !== null ? Math.round(ja) + ' m' : 'Peta'}</a>` : ''}
-      ${fl ? `<br><span class="flag" title="${e(fl)}">⚠ Cek lokasi</span>` : ''}</div></div>`;
+      ${fl ? `<br><span class="flag" title="${e(fl)}">⚠ Cek lokasi</span>` : ''}
+      ${r['wajah_flag_' + jenis] ? `<br><span class="flag wajah ${/tidak cocok|tidak terdeteksi/.test(r['wajah_flag_' + jenis]) ? 'bad' : ''}" title="${e(teksWajah(r, jenis))}">⚠ Cek wajah</span>`
+        : r['wajah_skor_' + jenis] !== null && r['wajah_skor_' + jenis] !== undefined ? `<br><span class="cocok" title="${e(teksWajah(r, jenis))}">✓ Wajah cocok</span>` : ''}</div></div>`;
   };
   shell('hari', `
     <div class="page-head"><div><h1>Absensi Hari Ini</h1><p class="muted">${e(tglIndo(tgl))}</p></div>
@@ -147,7 +159,7 @@ async function halHari(tgl) {
     <div class="card flush"><div class="table-wrap"><table class="list">
       <thead><tr><th>Pegawai</th><th>Shift</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Keterangan</th><th></th></tr></thead>
       <tbody>${rows.map(({ p, r }) => `<tr>
-        <td><div class="person"><span class="avatar sm">${e(p.nama.slice(0, 1).toUpperCase())}</span><div><strong>${e(p.nama)}</strong></div></div></td>
+        <td><div class="person">${fotoAcuan(p, d.foto) || `<span class="avatar sm">${e(p.nama.slice(0, 1).toUpperCase())}</span>`}<div><strong>${e(p.nama)}</strong></div></div></td>
         <td>${r && r.shift ? (([a, b]) => `<span class="badge shift-${r.shift === 'Malam' ? 'm' : 's'}">${r.shift === 'Malam' ? '🌙' : '☀️'} ${e(r.shift)}</span><br><small class="muted">${a}–${b}</small>`)(BG.jadwal(r, SH)) : '<span class="muted">–</span>'}</td>
         <td>${!r ? '<span class="badge bad">Belum absen</span>' : r.status !== 'Hadir' ? `<span class="badge info">${e(r.status)}</span>` : terlambat(r, SH, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Tepat waktu</span>'}</td>
         <td>${sel(r, 'masuk', p)}</td><td>${sel(r, 'pulang', p)}</td>
@@ -326,7 +338,7 @@ function buatExcel(d) {
   XLSX.utils.book_append_sheet(wb, ws2, 'Kehadiran Harian');
   // Sheet 3: Detail
   const nama = Object.fromEntries(d.pegawai.map(p => [p.id, p.nama]));
-  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Jam Pulang', 'Durasi (jam)', 'Terlambat', 'Jarak Masuk (m)', 'Jarak Pulang (m)', 'Lokasi Masuk', 'Lokasi Pulang', 'Peringatan GPS', 'Foto Masuk', 'Foto Pulang', 'Keterangan']];
+  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Jam Pulang', 'Durasi (jam)', 'Terlambat', 'Jarak Masuk (m)', 'Jarak Pulang (m)', 'Lokasi Masuk', 'Lokasi Pulang', 'Peringatan GPS', 'Cek Wajah', 'Foto Masuk', 'Foto Pulang', 'Keterangan']];
   for (const r of d.absensi) {
     const [jm, jp] = r.shift ? BG.jadwal(r, R.SH) : ['', ''];
     a3.push([r.tanggal, HARI[tglObj(r.tanggal).getUTCDay()], nama[r.pegawai_id] || '-', r.status, r.shift || '', r.shift ? jm + '–' + jp : '',
@@ -334,10 +346,11 @@ function buatExcel(d) {
       r.jarak_masuk ?? '', r.jarak_pulang ?? '',
       r.lat_masuk !== null && r.lat_masuk !== undefined ? linkMaps(r.lat_masuk, r.lng_masuk) : '', r.lat_pulang !== null && r.lat_pulang !== undefined ? linkMaps(r.lat_pulang, r.lng_pulang) : '',
       [r.gps_flag_masuk, r.gps_flag_pulang].filter(Boolean).join(' | '),
+      [['Masuk', teksWajah(r, 'masuk')], ['Pulang', teksWajah(r, 'pulang')]].filter(x => x[1]).map(x => x[0] + ': ' + x[1]).join(' | '),
       r.foto_masuk ? namaFoto(r, 'masuk', nama) : '', r.foto_pulang ? namaFoto(r, 'pulang', nama) : '', r.keterangan || '']);
   }
   const ws3 = XLSX.utils.aoa_to_sheet(a3);
-  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 9, 10, 10, 30, 30, 22, 34, 34, 30].map(w => ({ wch: w }));
+  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 9, 10, 10, 30, 30, 22, 30, 34, 34, 30].map(w => ({ wch: w }));
   XLSX.utils.book_append_sheet(wb, ws3, 'Detail Absensi');
   return wb;
 }
@@ -387,7 +400,7 @@ async function unduh(d0, denganFoto) {
 // ================= PEGAWAI =================
 async function halPegawai(editId) {
   loading('pegawai');
-  const d = await A('admin_data', { bulan: 0 }).catch(err => { toast(err.message, 'err'); return null; });
+  const d = await A('admin_data', { bulan: 0, foto_wajah: true }).catch(err => { toast(err.message, 'err'); return null; });
   if (!d) return;
   const list = d.pegawai.filter(p => !p.pending).sort((a, b) => (b.aktif - a.aktif) || a.nama.localeCompare(b.nama));
   const antre = d.pegawai.filter(p => p.pending);
@@ -398,8 +411,8 @@ async function halPegawai(editId) {
       <div class="share-body"><strong>${d.pengaturan.daftar_buka === '1' ? 'Link pendaftaran untuk pegawai baru' : 'Pendaftaran mandiri sedang ditutup (buka di Pengaturan)'}</strong><code>${e(linkPegawai())}#daftar</code></div>
       <button type="button" class="btn" id="btnSalinD">Salin link</button></div>
     ${antre.length ? `<div class="card pending-card"><h2>Menunggu persetujuan (${antre.length})</h2><div class="table-wrap"><table>
-      <thead><tr><th>Nama</th><th>No. HP / WA</th><th>Kode</th><th>HP</th><th></th></tr></thead><tbody>
-      ${antre.map(p => `<tr><td><strong>${e(p.nama)}</strong></td><td><a href="https://wa.me/${e(String(p.no_hp || '').replace(/^\+/, '').replace(/^0/, '62'))}" target="_blank" rel="noopener">${e(p.no_hp)}</a></td>
+      <thead><tr><th>Wajah</th><th>Nama</th><th>No. HP / WA</th><th>Kode</th><th>HP</th><th></th></tr></thead><tbody>
+      ${antre.map(p => `<tr><td>${fotoAcuan(p, d.foto) || '<span class="muted small">–</span>'}</td><td><strong>${e(p.nama)}</strong></td><td><a href="https://wa.me/${e(String(p.no_hp || '').replace(/^\+/, '').replace(/^0/, '62'))}" target="_blank" rel="noopener">${e(p.no_hp)}</a></td>
         <td class="kode-sel">${e(p.kode)}</td><td class="small">${e(p.device_info)}</td>
         <td><div class="act"><button class="btn primary small" data-a="setujui" data-id="${p.id}">Setujui</button><button class="btn danger small" data-a="tolak" data-id="${p.id}" data-nama="${e(p.nama)}">Tolak</button></div></td></tr>`).join('')}
       </tbody></table></div></div>` : ''}
@@ -421,13 +434,15 @@ async function halPegawai(editId) {
           <p class="muted small">Kode absen 6 angka dibuat otomatis. Berikan kode itu ke pegawai untuk masuk.</p>
           <button class="btn primary">Tambah</button></form>`}</div>
       <div class="card"><h2>Daftar Pegawai (${list.length})</h2><div class="table-wrap"><table>
-        <thead><tr><th>Nama</th><th>NIP</th><th>No. HP</th><th>Kode Absen</th><th>HP Terdaftar</th><th>Status</th><th></th></tr></thead><tbody>
+        <thead><tr><th>Nama</th><th>NIP</th><th>No. HP</th><th>Kode Absen</th><th>Wajah</th><th>HP Terdaftar</th><th>Status</th><th></th></tr></thead><tbody>
         ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td>${e(p.nama)}</td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
           <td><span class="kode-sel">${e(p.kode)}</span><br><button class="btn small" data-a="kode_baru" data-id="${p.id}" data-nama="${e(p.nama)}">Kode baru</button></td>
+          <td>${p.wajah_at ? `<div class="wajah-cell">${fotoAcuan(p, d.foto)}<button class="btn small danger" data-a="reset_wajah" data-id="${p.id}" data-nama="${e(p.nama)}">Reset wajah</button></div>`
+            : '<span class="badge" title="Selfie absen berikutnya akan menjadi acuan wajah">Belum ada</span>'}</td>
           <td>${p.device_at ? `<div class="hp"><span>${e(p.device_info || 'Terdaftar')}</span><small>sejak ${tglTampil(p.device_at)}</small></div>
             <button class="btn small danger" data-a="reset_hp" data-id="${p.id}" data-nama="${e(p.nama)}">Reset HP</button>` : '<span class="badge">Belum login</span>'}</td>
           <td>${p.aktif ? '<span class="badge ok">Aktif</span>' : '<span class="badge">Nonaktif</span>'}</td>
-          <td><a class="btn small" href="#pegawai/${p.id}">Ubah</a></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Belum ada pegawai.</td></tr>'}
+          <td><a class="btn small" href="#pegawai/${p.id}">Ubah</a></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Belum ada pegawai.</td></tr>'}
         </tbody></table></div></div>
     </div>`);
   document.getElementById('btnSalinD').onclick = async function () { try { await navigator.clipboard.writeText(linkPegawai() + '#daftar'); this.textContent = 'Tersalin ✓'; } catch (x) {} };
@@ -435,8 +450,10 @@ async function halPegawai(editId) {
     tolak: n => `Tolak pendaftaran ${n}?`,
     kode_baru: n => `Buat kode baru untuk ${n}? Kode lama tidak berlaku lagi.`,
     reset_hp: n => `Reset HP ${n}? Akun akan terikat ke HP berikutnya yang dipakai login.`,
+    reset_wajah: n => `Hapus foto wajah acuan ${n}? Selfie absen berikutnya akan menjadi acuan wajah baru.`,
     hapus: n => `Hapus ${n} beserta SEMUA data absen dan fotonya? Tidak bisa dibatalkan.`,
   };
+  root.querySelectorAll('.thumb').forEach(b => b.onclick = () => lihatFoto(b.dataset.foto, b.dataset.judul));
   root.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
     if (TANYA[a] && !confirm(TANYA[a](b.dataset.nama))) return;
@@ -471,6 +488,7 @@ async function halPengaturan() {
       ${sw('wajib_lokasi', 'Tolak absen di luar radius')}
       ${sw('hanya_hp', 'Hanya bisa absen dari HP (tolak laptop/PC &amp; emulator)')}
       ${sw('wajib_foto', 'Wajib foto selfie saat absen')}
+      ${sw('wajah_cek', 'Cocokkan wajah selfie dengan foto pendaftaran (absen tetap diterima, yang tidak cocok ditandai ⚠ Cek wajah)')}
     </div>
     <div class="card"><h2>${ikon('users')} Pendaftaran Pegawai</h2>
       <p class="muted small">Pegawai baru mendaftar sendiri lewat <code>${e(linkPegawai())}#daftar</code> dari HP masing-masing.</p>
@@ -507,7 +525,7 @@ async function halPengaturan() {
     ev.preventDefault();
     const fd = new FormData(ev.target), v = Object.fromEntries(fd);
     v.hari_kerja = fd.getAll('hari_kerja');
-    for (const k of ['wajib_lokasi', 'wajib_foto', 'hanya_hp', 'daftar_buka', 'daftar_otomatis']) v[k] = fd.has(k);
+    for (const k of ['wajib_lokasi', 'wajib_foto', 'hanya_hp', 'daftar_buka', 'daftar_otomatis', 'wajah_cek']) v[k] = fd.has(k);
     try { const x = await A('admin_pengaturan', { nilai: v }); toast(x.pesan); halPengaturan(); } catch (err) { toast(err.message, 'err'); }
   };
 }

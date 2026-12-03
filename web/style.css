@@ -290,3 +290,14 @@ dialog .btn{width:100%}
 .logo-img{background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 .logo-img.lg{width:88px;height:88px;border-radius:22px}
 .hero .logo-img{width:46px;height:46px}
+
+/* ---------- Verifikasi wajah ---------- */
+.cam-daftar{max-height:42vh;max-width:300px;margin-bottom:.6rem}
+.cam-daftar .cam-msg{font-size:.85rem;font-weight:500}
+label.check.setuju{display:flex;align-items:flex-start;margin:.8rem 0 .2rem;font-size:.85rem;line-height:1.4}
+label.check.setuju input{margin-top:.2rem}
+.flag.wajah{color:#92400e;background:var(--amber-soft)}
+.flag.wajah.bad{color:#b91c1c;background:var(--red-soft)}
+.cocok{display:inline-block;font-size:.72rem;font-weight:700;color:var(--brand);margin-top:.15rem}
+.thumb.wajah-ref{width:34px;height:44px;border-radius:8px}
+.wajah-cell{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}

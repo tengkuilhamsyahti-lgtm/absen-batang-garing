@@ -8,12 +8,13 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
 <script src="config.js?v=8"></script>
 <script src="common.js?v=8"></script>
+<script src="wajah.js?v=9"></script>
 <script>
 const { api, simpan, deviceToken, e, tglIndo, tglObj, jamPendek, terlambat, durasi, fmtDurasi, ikon, logo, toast, BULAN, HARI } = BG;
 const root = document.getElementById('root');
@@ -86,22 +87,97 @@ function tampilDaftar(pesan, v = {}) {
       <form id="fDaftar">
         <label>Nama lengkap<input name="nama" required minlength="3" autocomplete="name" value="${e(v.nama)}"></label>
         <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" autocomplete="tel" value="${e(v.no_hp)}"></label>
+        <div id="secWajah"><span class="lbl-text">Foto wajah</span>
+        <div class="cam cam-daftar"><video id="vWajah" playsinline autoplay muted hidden></video><canvas id="cWajah" hidden></canvas>
+          <div class="cam-msg" id="mWajah">Foto wajah dipakai untuk mencocokkan selfie setiap kali Anda absen.</div></div>
+        <div class="sheet-loc" id="infoWajah" hidden></div>
+        <div class="sheet-actions">
+          <label class="btn ghost" id="lblFileW" hidden>Pakai kamera HP<input type="file" accept="image/*" capture="user" id="fileW" hidden></label>
+          <button type="button" class="btn" id="btnWajah">${ikon('cam')} Buka kamera</button>
+        </div>
+        <label class="check setuju"><input type="checkbox" name="setuju_wajah" required ${v.setuju_wajah ? 'checked' : ''}> Saya setuju foto dan data wajah saya disimpan oleh ${e(BG.C.NAMA)} hanya untuk verifikasi absen.</label></div>
         <p class="muted small">Setelah mendaftar Anda mendapat kode 6 angka untuk masuk. Tidak perlu password.</p>
         <button class="btn primary big block" id="btnDaftar">Kirim Pendaftaran</button>
       </form>
       <a class="btn ghost block" href="#" style="margin-top:.7rem">Sudah punya akun? Masuk</a>
     </div></div>
   </div></main></div>`;
+  pasangWajahDaftar();
+  let wajibWajah = true;
+  api('info').then(i => { if (i.wajah_cek === false) { wajibWajah = false; document.getElementById('secWajah').hidden = true; document.querySelector('[name=setuju_wajah]').required = false; } }).catch(() => {});
   document.getElementById('fDaftar').addEventListener('submit', async ev => {
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.target));
+    if (wajibWajah && !WD.vektor) { tampilInfoWajah(WD.sibuk ? 'Tunggu, wajah sedang diperiksa…' : 'Ambil foto wajah dulu sampai muncul tanda ✓.', 'bad'); return; }
     const b = document.getElementById('btnDaftar'); b.disabled = true; b.textContent = 'Mengirim…';
     try {
-      const r = await api('daftar', { nama: fd.nama, no_hp: fd.no_hp, touch: sentuh, device: DEV });
+      const r = await api('daftar', { nama: fd.nama, no_hp: fd.no_hp, touch: sentuh, device: DEV,
+        wajah: WD.vektor, foto_wajah: WD.data, setuju_wajah: !!fd.setuju_wajah });
+      tutupKameraDaftar(); WD = { data: '', vektor: null };
       if (r.token) { TOKEN = r.token; simpan.set('bg_token', TOKEN); }
       tampilSelesaiDaftar(r);
     } catch (err) { tampilDaftar(err.message, fd); }
   });
+}
+
+// ---------- Foto wajah saat daftar ----------
+let WD = { data: '', vektor: null }, streamDaftar = null;
+function tampilInfoWajah(t, cls) {
+  const i = document.getElementById('infoWajah'); if (!i) return;
+  i.hidden = !t; i.textContent = t || ''; i.className = 'sheet-loc ' + (cls || '');
+}
+function tutupKameraDaftar() { if (streamDaftar) streamDaftar.getTracks().forEach(t => t.stop()); streamDaftar = null; }
+function pasangWajahDaftar() {
+  const $ = id => document.getElementById(id);
+  const video = $('vWajah'), canvas = $('cWajah'), msg = $('mWajah'), btn = $('btnWajah');
+  let mode = 'buka';
+  const setTombol = m => { mode = m; btn.innerHTML = ikon('cam') + (m === 'buka' ? ' Buka kamera' : m === 'jepret' ? ' Ambil foto wajah' : ' Ulangi foto'); };
+  // Tampilkan lagi foto yang sudah diambil (mis. setelah pesan error dari server).
+  if (WD.data) {
+    const img = new Image();
+    img.onload = () => { canvas.width = img.width; canvas.height = img.height; canvas.getContext('2d').drawImage(img, 0, 0); };
+    img.src = WD.data; canvas.hidden = false; msg.hidden = true; setTombol('ulang');
+    if (WD.vektor) tampilInfoWajah('✓ Wajah terdeteksi', 'ok');
+  }
+  WAJAH.muat().catch(() => {}); // unduh model lebih awal
+
+  async function proses(src, sw, sh, mirror) {
+    // Foto acuan 480x640, disimpan untuk dilihat admin.
+    const W = 480, H = 640; canvas.width = W; canvas.height = H;
+    const c = canvas.getContext('2d'), s = Math.max(W / sw, H / sh), dw = sw * s, dh = sh * s;
+    c.save(); if (mirror) { c.translate(W, 0); c.scale(-1, 1); }
+    c.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh); c.restore();
+    const mentah = WAJAH.salin(src, sw, sh);
+    tutupKameraDaftar(); video.hidden = true; canvas.hidden = false; msg.hidden = true; setTombol('ulang');
+    WD = { data: canvas.toDataURL('image/jpeg', 0.8), vektor: null, sibuk: true };
+    tampilInfoWajah('Memeriksa wajah… (pertama kali bisa sampai 1 menit)', '');
+    btn.disabled = true;
+    const h = await WAJAH.baca(mentah);
+    btn.disabled = false; WD.sibuk = false;
+    if (h.vektor) { WD.vektor = h.vektor; tampilInfoWajah('✓ Wajah terdeteksi', 'ok'); }
+    else tampilInfoWajah(h.info === 'wajah tidak terdeteksi'
+      ? 'Wajah tidak terdeteksi. Ulangi di tempat terang, wajah menghadap kamera, tanpa masker atau kacamata hitam.'
+      : 'Pemeriksaan wajah gagal (' + h.info + '). Periksa internet lalu ulangi.', 'bad');
+  }
+  btn.onclick = async () => {
+    if (mode === 'jepret') { if (video.videoWidth) proses(video, video.videoWidth, video.videoHeight, true); return; }
+    WD = { data: '', vektor: null }; tampilInfoWajah('');
+    canvas.hidden = true; msg.hidden = false; msg.textContent = 'Membuka kamera…';
+    try {
+      streamDaftar = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
+      video.srcObject = streamDaftar; video.hidden = false; msg.hidden = true; video.play().catch(() => {});
+      setTombol('jepret');
+    } catch (err) {
+      msg.textContent = 'Kamera tidak bisa dibuka di browser ini. Ketuk "Pakai kamera HP".';
+      $('lblFileW').hidden = false;
+    }
+  };
+  $('fileW').onchange = ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => { proses(img, img.naturalWidth, img.naturalHeight, false); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  };
 }
 function tampilSelesaiDaftar(r) {
   history.replaceState(null, '', location.pathname);
@@ -312,7 +388,8 @@ function renderLokasi() {
   const b = document.getElementById('btnKirim');
   if (b && !b.dataset.kirim) {
     const fotoTanpaLokasi = wajibLokasi() && FOTO.data && FOTO.lat === null;
-    b.disabled = !s.ok || fotoTanpaLokasi;
+    b.disabled = !s.ok || fotoTanpaLokasi || !!FOTO.cekWajah;
+    b.textContent = FOTO.cekWajah ? 'Memeriksa wajah…' : 'Kirim Absen';
     if (fotoTanpaLokasi && sl) sl.textContent = 'Lokasi sudah terbaca. Ketuk "Ulangi" agar foto memuat lokasi.';
   }
 }
@@ -335,6 +412,7 @@ function sheetHtml(aksi, a) {
       <button type="button" class="x" id="btnTutup" aria-label="Tutup">✕</button></div>
     <div class="cam"><video id="video" playsinline autoplay muted></video><canvas id="canvas" hidden></canvas><div class="cam-msg" id="camMsg">Membuka kamera…</div></div>
     <div class="sheet-loc" id="sheetLoc"></div>
+    <div class="sheet-loc" id="sheetWajah" hidden></div>
     <form id="formAbsen">
       <input name="keterangan" id="fKet" placeholder="Catatan (opsional)" maxlength="200">
       <div class="sheet-actions" id="actAmbil">
@@ -356,6 +434,7 @@ function pasangKamera(aksi) {
   async function buka() {
     sheet.hidden = false; document.body.classList.add('noscroll');
     FOTO = { data: '', lat: null }; tampilAmbil(); renderLokasi();
+    if (D.wajah_cek) WAJAH.muat().catch(() => {}); // unduh model sambil membuka kamera
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
       video.srcObject = stream; camMsg.hidden = true; video.play().catch(() => {});
@@ -373,6 +452,7 @@ function pasangKamera(aksi) {
   // Foto + cap waktu, tanggal, lokasi
   function cetak(src, sw, sh, mirror) {
     const W = 720, H = 960;
+    const mentah = D.wajah_cek ? WAJAH.salin(src, sw, sh) : null; // gambar asli tanpa cap, untuk cek wajah
     canvas.width = W; canvas.height = H;
     const c = canvas.getContext('2d');
     const s = Math.max(W / sw, H / sh), dw = sw * s, dh = sh * s;
@@ -402,12 +482,23 @@ function pasangKamera(aksi) {
     video.hidden = true; canvas.hidden = false; camMsg.hidden = true;
     $('actAmbil').hidden = true; $('actKirim').hidden = false;
     renderLokasi();
+    if (mentah) periksaWajah(mentah, FOTO);
+  }
+  async function periksaWajah(mentah, foto) {
+    foto.cekWajah = true; renderLokasi();
+    const info = $('sheetWajah'); info.hidden = false; info.className = 'sheet-loc'; info.textContent = 'Memeriksa wajah…';
+    const h = await WAJAH.baca(mentah);
+    if (FOTO !== foto) return; // foto sudah diulang
+    foto.cekWajah = false; foto.wajah = h.vektor; foto.wajah_info = h.info || '';
+    if (h.vektor) { info.className = 'sheet-loc ok'; info.textContent = '✓ Wajah terdeteksi'; }
+    else { info.className = 'sheet-loc bad'; info.textContent = (h.info === 'wajah tidak terdeteksi' ? 'Wajah tidak terdeteksi.' : 'Pemeriksaan wajah gagal.') + ' Sebaiknya ketuk "Ulangi" dengan wajah terlihat jelas. Jika tetap dikirim, absen ditandai untuk admin.'; }
+    renderLokasi();
   }
 
   $('btnAbsen').addEventListener('click', () => { const s = shiftDipilih(); if (s && aksi === 'masuk') $('shTitle').textContent = '· Shift ' + s; buka(); });
   $('btnTutup').addEventListener('click', tutup);
   $('btnJepret').addEventListener('click', () => { if (video.videoWidth) cetak(video, video.videoWidth, video.videoHeight, true); });
-  $('btnUlang').addEventListener('click', () => { FOTO = { data: '', lat: null }; if (stream) tampilAmbil(); else $('fileCam').click(); });
+  $('btnUlang').addEventListener('click', () => { FOTO = { data: '', lat: null }; $('sheetWajah').hidden = true; if (stream) tampilAmbil(); else $('fileCam').click(); });
   $('fileCam').addEventListener('change', ev => {
     const f = ev.target.files[0]; if (!f) return;
     const img = new Image();
@@ -422,8 +513,9 @@ function pasangKamera(aksi) {
       const r = await api('absen', {
         token: TOKEN, device: DEV, aksi, shift: FOTO.shift, foto: FOTO.data, lat: FOTO.lat, lng: FOTO.lng, akurasi: FOTO.akurasi,
         touch: sentuh, blok: FOTO.blok, gps_flag: FOTO.gps_flag, keterangan: $('fKet').value,
+        wajah: FOTO.wajah || null, wajah_info: FOTO.wajah_info || '',
       });
-      tutup(); await muatUlang(r.pesan, 'ok');
+      tutup(); await muatUlang(r.pesan, r.peringatan ? 'warn' : 'ok');
     } catch (err) {
       if (err.sesi) { tutup(); keluarSesi(); return tampilLogin(); }
       tutup(); await muatUlang(err.message, 'err');
@@ -433,6 +525,7 @@ function pasangKamera(aksi) {
 
 // ================= MULAI =================
 function rute() {
+  if (location.hash !== '#daftar') tutupKameraDaftar();
   if (location.hash === '#daftar') return tampilDaftar();
   if (TOKEN) return muatHome();
   tampilLogin();
