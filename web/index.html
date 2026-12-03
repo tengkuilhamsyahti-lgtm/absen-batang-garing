@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5132">
+<title>Absen Batang Garing</title>
+<link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=8">
+</head>
+<body class="mode-auth">
+<div id="root"><div class="loading">Memuat…</div></div>
+<script src="config.js?v=8"></script>
+<script src="common.js?v=8"></script>
+<script>
+const { api, simpan, deviceToken, e, tglIndo, tglObj, jamPendek, terlambat, durasi, fmtDurasi, ikon, logo, toast, BULAN, HARI } = BG;
+const root = document.getElementById('root');
+const sentuh = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+const DEV = deviceToken();
+let TOKEN = simpan.get('bg_token');
+
+function setMode(m) { document.body.className = 'mode-' + m; }
+function keluarSesi() { TOKEN = null; simpan.set('bg_token', null); }
+
+// ================= LOGIN =================
+function tampilLogin(pesan, info) {
+  setMode('auth');
+  root.innerHTML = `
+  <div class="auth"><main><div class="auth-wrap">
+    <div class="auth-brand">
+      ${logo('lg')}
+      <h1>Absensi<br>${e(BG.C.NAMA)}</h1>
+      <p>Absen masuk dan pulang cukup dengan selfie di lokasi. Waktu, tanggal, dan tempat tercatat otomatis.</p>
+      <ul class="auth-points">
+        <li>${ikon('cam')} Foto selfie dengan cap waktu</li>
+        <li>${ikon('pin')} Lokasi GPS tervalidasi</li>
+        <li>${ikon('rekap')} Rekap bulanan ke Excel</li>
+      </ul>
+    </div>
+    <div class="auth-form"><div class="auth-card">
+      <h2>Masuk</h2>
+      <p class="muted">Ketik 6 angka kode absen Anda.</p>
+      ${pesan ? `<div class="alert err">${e(pesan)}</div>` : ''}
+      ${info ? `<div class="alert">${e(info)}</div>` : ''}
+      <form id="fKode">
+        <label>Kode absen<input name="kode" id="kode" class="kode-input" required inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="one-time-code" placeholder="••••••"></label>
+        <button class="btn primary big block" id="btnMasuk">Masuk</button>
+      </form>
+      <a class="btn ghost block" href="#daftar" id="lnkDaftar" style="margin-top:.7rem" hidden>Pegawai baru? Daftar di sini</a>
+      <p class="muted small center">Login tersimpan 30 hari di HP ini. · <a href="admin.html">Masuk admin</a></p>
+    </div></div>
+  </div></main></div>`;
+  const k = document.getElementById('kode'), f = document.getElementById('fKode');
+  k.focus();
+  k.addEventListener('input', () => { k.value = k.value.replace(/\D/g, '').slice(0, 6); if (k.value.length === 6) f.requestSubmit(); });
+  f.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const b = document.getElementById('btnMasuk');
+    if (b.disabled) return;
+    b.disabled = true; b.textContent = 'Memeriksa…';
+    try {
+      const r = await api('login_kode', { kode: k.value, device: DEV });
+      TOKEN = r.token; simpan.set('bg_token', TOKEN);
+      muatHome();
+    } catch (err) { tampilLogin(err.message); }
+  });
+  api('info').then(i => { if (i.daftar_buka) document.getElementById('lnkDaftar').hidden = false; }).catch(() => {});
+}
+
+// ================= DAFTAR =================
+function tampilDaftar(pesan, v = {}) {
+  setMode('auth');
+  root.innerHTML = `
+  <div class="auth"><main><div class="auth-wrap">
+    <div class="auth-brand">
+      ${logo('lg')}
+      <h1>Daftar Pegawai<br>${e(BG.C.NAMA)}</h1>
+      <p>Isi data diri sekali saja dari HP Anda sendiri. HP ini akan menjadi HP absen Anda.</p>
+    </div>
+    <div class="auth-form"><div class="auth-card">
+      <h2>Daftar</h2>
+      <p class="muted">Data Anda akan dikirim ke admin ${e(BG.C.NAMA)}.</p>
+      ${pesan ? `<div class="alert err">${e(pesan)}</div>` : ''}
+      <form id="fDaftar">
+        <label>Nama lengkap<input name="nama" required minlength="3" autocomplete="name" value="${e(v.nama)}"></label>
+        <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" autocomplete="tel" value="${e(v.no_hp)}"></label>
+        <p class="muted small">Setelah mendaftar Anda mendapat kode 6 angka untuk masuk. Tidak perlu password.</p>
+        <button class="btn primary big block" id="btnDaftar">Kirim Pendaftaran</button>
+      </form>
+      <a class="btn ghost block" href="#" style="margin-top:.7rem">Sudah punya akun? Masuk</a>
+    </div></div>
+  </div></main></div>`;
+  document.getElementById('fDaftar').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.target));
+    const b = document.getElementById('btnDaftar'); b.disabled = true; b.textContent = 'Mengirim…';
+    try {
+      const r = await api('daftar', { nama: fd.nama, no_hp: fd.no_hp, touch: sentuh, device: DEV });
+      if (r.token) { TOKEN = r.token; simpan.set('bg_token', TOKEN); }
+      tampilSelesaiDaftar(r);
+    } catch (err) { tampilDaftar(err.message, fd); }
+  });
+}
+function tampilSelesaiDaftar(r) {
+  history.replaceState(null, '', location.pathname);
+  root.querySelector('.auth-card').innerHTML = `
+    <div class="done-box" style="margin-bottom:1rem">✓ Pendaftaran ${r.otomatis ? 'berhasil' : 'terkirim'}</div>
+    <h2>Kode absen Anda</h2>
+    <div class="kode-besar">${e(r.kode)}</div>
+    <p class="muted">Simpan atau foto kode ini, ${e(r.nama)}. Untuk masuk cukup ketik 6 angka ini dari HP ini. Lupa kode? Tanyakan ke admin.</p>
+    ${r.otomatis ? '<button class="btn primary big block" id="btnLanjut">Mulai absen</button>'
+      : '<p class="muted">Kode bisa dipakai setelah admin menyetujui pendaftaran Anda.</p><button class="btn primary big block" id="btnLanjut">Ke halaman masuk</button>'}`;
+  document.getElementById('btnLanjut').onclick = () => (r.otomatis ? muatHome() : tampilLogin());
+}
+
+// ================= HOME PEGAWAI =================
+let D = null, offset = 0, pos = null, bacaan = [], watchId = null, timerJam = null;
+const now = () => new Date(Date.now() + offset);
+const fmt = o => new Intl.DateTimeFormat('id-ID', Object.assign({ timeZone: D.tz }, o)).format(now());
+const jamStr = () => fmt({ hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replace(/\./g, ':');
+const tglStr = () => fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+async function muatHome() {
+  if (!TOKEN) return tampilLogin();
+  try {
+    D = await api('pegawai_home', { token: TOKEN, device: DEV });
+  } catch (err) {
+    if (err.sesi) { keluarSesi(); return tampilLogin(); }
+    keluarSesi(); return tampilLogin(err.message);
+  }
+  offset = D.serverMs - Date.now();
+  renderHome();
+}
+
+function shiftSaran() {
+  const n = BG.menit(jamStr()); let best = 'Siang', min = 1e9;
+  for (const [nm, [m]] of Object.entries(D.shift)) { const d = Math.abs(n - BG.menit(m)); const x = Math.min(d, 1440 - d); if (x < min) { min = x; best = nm; } }
+  return best;
+}
+
+function renderHome(flash, tipe = 'ok') {
+  setMode('pegawai');
+  const a = D.absen;
+  const aksi = !a ? 'masuk' : (a.status === 'Hadir' && !a.jam_pulang ? 'pulang' : null);
+  D.aksi = aksi;
+  const nm = D.pegawai.nama, bln = BULAN[+D.hari_ini.slice(5, 7)];
+  const tol = D.toleransi;
+  let hadir = 0, telat = 0;
+  for (const r of D.riwayat) if (r.status === 'Hadir') { hadir++; if (terlambat(r, D.shift, tol)) telat++; }
+  const shiftInfo = a && a.shift ? (([x, y]) => `Shift ${e(a.shift)} · ${x} – ${y}`)(BG.jadwal(a, D.shift))
+    : `Siang ${D.shift.Siang[0]}–${D.shift.Siang[1]} · Malam ${D.shift.Malam[0]}–${D.shift.Malam[1]}`;
+  const saran = shiftSaran();
+  root.innerHTML = `
+  <div class="app"><main>
+    ${flash ? `<div class="alert ${tipe}">${e(flash)}</div>` : ''}
+    <section class="hero">
+      <div class="hero-top">
+        <div><p class="hello">Halo, ${e(nm.split(' ')[0])} 👋</p><p class="sub">${e(BG.C.NAMA)}</p></div>
+        ${logo()}
+      </div>
+      <div class="clock-card">
+        <div class="clock" id="jam">--:--</div>
+        <div class="date">${e(tglIndo(D.hari_ini))}</div>
+        <div class="shift">${ikon('clock')} ${shiftInfo}</div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="loc-chip" id="locChip">${ikon('pin')}<span>Mencari lokasi Anda…</span></div>
+      <div class="today">
+        <div class="today-item"><span class="lbl">Masuk</span><strong>${jamPendek(a && a.jam_masuk)}</strong>
+          ${a && terlambat(a, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : a && a.jam_masuk ? '<span class="badge ok">Tepat waktu</span>' : ''}</div>
+        <div class="today-item"><span class="lbl">Pulang</span><strong>${jamPendek(a && a.jam_pulang)}</strong>
+          ${a && a.jam_pulang ? `<span class="badge">${fmtDurasi(durasi(a))}</span>` : ''}</div>
+      </div>
+      ${aksi === 'masuk' ? `<div class="shift-pick" role="radiogroup" aria-label="Pilih shift">
+        ${Object.entries(D.shift).map(([n, [m, p]]) => `<label class="sp"><input type="radio" name="pilih_shift" value="${n}" ${n === saran ? 'checked' : ''}>
+          <span><b>${n === 'Siang' ? '☀️' : '🌙'} Shift ${n}</b><small>${m} – ${p}</small></span></label>`).join('')}
+      </div>` : ''}
+      ${aksi ? `
+        <button type="button" class="cta ${aksi}" id="btnAbsen">${ikon('cam')}<span>Absen ${aksi === 'masuk' ? 'Masuk' : 'Pulang'}</span></button>
+        <p class="hint">Ambil foto selfie di ${e(D.nama_tempat)}. Waktu, tanggal, dan lokasi otomatis tercetak di foto.</p>
+        ${aksi === 'masuk' && !D.ada_hari_ini ? `
+        <div class="opsi-hari">
+          <button type="button" class="btn" id="btnCuti" ${D.sisa_cuti < 1 ? 'disabled' : ''}>🏖️ Cuti Bulanan<small>Sisa ${D.sisa_cuti} dalam bulan ${bln}</small></button>
+          <button type="button" class="btn" id="btnSakit">🤒 Sakit<small>Tidak bisa masuk</small></button>
+        </div>
+        <form id="fSakit" hidden style="margin-top:.6rem">
+          <input name="keterangan" maxlength="200" placeholder="Keterangan sakit (opsional), mis. demam">
+          <button class="btn primary block" style="margin-top:.5rem">Kirim Sakit</button>
+        </form>` : ''}`
+      : a.status !== 'Hadir' ? `<div class="done-box info">Status hari ini: <strong>${e(a.status)}</strong>${a.keterangan ? '<br>' + e(a.keterangan) : ''}</div>`
+      : '<div class="done-box">✓ Absen hari ini sudah lengkap. Terima kasih!</div>'}
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Bulan ${bln}</h2></div>
+      <div class="mini-stats">
+        <div><strong>${hadir}</strong><span>Hadir</span></div>
+        <div><strong>${telat}</strong><span>Terlambat</span></div>
+        <div><strong>${D.sisa_cuti}/${D.jatah_cuti}</strong><span>Sisa cuti</span></div>
+      </div>
+      <ul class="history">
+        ${D.riwayat.map(r => `<li>
+          <div class="h-date"><strong>${+r.tanggal.slice(8)}</strong><span>${HARI[tglObj(r.tanggal).getUTCDay()].slice(0, 3)}</span></div>
+          <div class="h-body">${r.status === 'Hadir'
+            ? `<span>${r.shift ? (r.shift === 'Malam' ? '🌙 ' : '☀️ ') : ''}${jamPendek(r.jam_masuk)} → ${jamPendek(r.jam_pulang)}</span>${terlambat(r, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Hadir</span>'}`
+            : `<span>${e(r.keterangan || '-')}</span><span class="badge info">${e(r.status)}</span>`}</div></li>`).join('') || '<li class="empty">Belum ada absen bulan ini.</li>'}
+      </ul>
+    </section>
+    <nav class="bottom-nav">
+      <a href="#" class="active" id="navAbsen">${ikon('home')}<span>Absen</span></a>
+      <a href="#" id="navKeluar">${ikon('out')}<span>Keluar</span></a>
+    </nav>
+    ${aksi ? sheetHtml(aksi, a) : ''}
+  </main></div>`;
+
+  const elJam = document.getElementById('jam');
+  clearInterval(timerJam);
+  const tick = () => { const j = jamStr(); elJam.innerHTML = j.slice(0, 5) + '<small>' + j.slice(5) + '</small>'; };
+  tick(); timerJam = setInterval(tick, 500);
+
+  document.getElementById('navAbsen').onclick = ev => { ev.preventDefault(); muatHome(); };
+  document.getElementById('navKeluar').onclick = async ev => {
+    ev.preventDefault();
+    if (!confirm('Keluar dari akun ini?')) return;
+    api('logout', { token: TOKEN }).catch(() => {});
+    keluarSesi(); tampilLogin();
+  };
+  const bc = document.getElementById('btnCuti');
+  if (bc) bc.onclick = () => {
+    if (!confirm('Ambil cuti bulanan hari ini? Jatah cuti bulan ini berkurang 1.')) return;
+    kirimCutiSakit('cuti', '', bc);
+  };
+  const bs = document.getElementById('btnSakit');
+  if (bs) bs.onclick = () => { const f = document.getElementById('fSakit'); f.hidden = !f.hidden; };
+  const fs = document.getElementById('fSakit');
+  if (fs) fs.onsubmit = ev => {
+    ev.preventDefault();
+    if (!confirm('Kirim keterangan sakit untuk hari ini?')) return;
+    kirimCutiSakit('sakit', fs.keterangan.value, fs.querySelector('button'));
+  };
+  if (!window.isSecureContext && location.hostname !== 'localhost') {
+    const w = document.createElement('div'); w.className = 'alert err';
+    w.textContent = 'Kamera & GPS butuh alamat https://.';
+    document.querySelector('.panel').prepend(w);
+  }
+  mulaiGps();
+  if (aksi) pasangKamera(aksi);
+  renderLokasi();
+}
+
+async function kirimCutiSakit(aksi, ket, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api('cuti_sakit', { token: TOKEN, device: DEV, aksi, keterangan: ket });
+    await muatUlang(r.pesan, 'ok');
+  } catch (err) {
+    if (err.sesi) { keluarSesi(); return tampilLogin(); }
+    btn.disabled = false; toast(err.message, 'err');
+  }
+}
+async function muatUlang(pesan, tipe) {
+  try { D = await api('pegawai_home', { token: TOKEN, device: DEV }); offset = D.serverMs - Date.now(); } catch (err) {}
+  renderHome(pesan, tipe);
+}
+
+// ---------- Lokasi ----------
+function jarak(a, b, c, d) {
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+const fmtJarak = m => (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m');
+const wajibLokasi = () => D.wajib_lokasi && !!D.lokasi;
+function statusLokasi() {
+  if (!pos) return { ok: !wajibLokasi(), teks: 'Mencari lokasi Anda…', cls: '' };
+  const { latitude: la, longitude: lo } = pos.coords;
+  if (!D.lokasi) return { ok: true, teks: 'Lokasi terbaca', cls: 'ok' };
+  const d = jarak(la, lo, D.lokasi.lat, D.lokasi.lng);
+  const dalam = d <= D.lokasi.radius;
+  return { ok: dalam || !wajibLokasi(), d, teks: (dalam ? 'Anda di ' : 'Di luar area ') + D.lokasi.nama + ' · ' + fmtJarak(d), cls: dalam ? 'ok' : 'bad' };
+}
+function cekBlok() {
+  const UA = navigator.userAgent, PLAT = navigator.platform || '';
+  const r = [];
+  if (navigator.webdriver) r.push('browser otomatis');
+  if (/Android|iPhone|iPod/.test(UA) && /^Win|x86_64|i686|MacIntel/.test(PLAT)) r.push('mode HP tiruan di komputer (emulator / alat pengembang)');
+  if (/Android/.test(UA) && !sentuh) r.push('emulator tanpa layar sentuh');
+  return r.join(', ');
+}
+function cekGps() {
+  if (!pos) return '';
+  const r = [], c = pos.coords, n = bacaan.length;
+  if (c.accuracy <= 1) r.push('akurasi GPS ' + c.accuracy + ' m tidak wajar');
+  if (n >= 5 && bacaan.slice(-5).every(b => b === bacaan[n - 1])) r.push('koordinat identik berulang');
+  if (Date.now() - pos.timestamp > 120000) r.push('data lokasi lama');
+  return r.join('; ');
+}
+let gpsError = '';
+function renderLokasi() {
+  const chip = document.getElementById('locChip');
+  if (!chip) return;
+  const s = statusLokasi();
+  const blok = cekBlok();
+  if (blok) { s.ok = false; s.cls = 'bad'; s.teks = 'Terdeteksi ' + blok + '. Absen hanya bisa dari browser HP biasa'; }
+  else if (!pos && gpsError) { s.cls = 'bad'; s.teks = gpsError; }
+  const t = s.teks + (pos && !blok ? ' (±' + Math.round(pos.coords.accuracy) + ' m)' : '');
+  chip.className = 'loc-chip ' + s.cls; chip.querySelector('span').textContent = t;
+  const sl = document.getElementById('sheetLoc');
+  if (sl) { sl.className = 'sheet-loc ' + s.cls; sl.textContent = t; }
+  const b = document.getElementById('btnKirim');
+  if (b && !b.dataset.kirim) {
+    const fotoTanpaLokasi = wajibLokasi() && FOTO.data && FOTO.lat === null;
+    b.disabled = !s.ok || fotoTanpaLokasi;
+    if (fotoTanpaLokasi && sl) sl.textContent = 'Lokasi sudah terbaca. Ketuk "Ulangi" agar foto memuat lokasi.';
+  }
+}
+function mulaiGps() {
+  if (watchId !== null) return;
+  if (!('geolocation' in navigator)) { gpsError = 'Perangkat tidak mendukung GPS.'; return; }
+  watchId = navigator.geolocation.watchPosition(p => {
+    pos = p; gpsError = '';
+    bacaan.push(p.coords.latitude + ',' + p.coords.longitude + ',' + p.coords.accuracy); if (bacaan.length > 20) bacaan.shift();
+    renderLokasi();
+  }, er => { gpsError = er.code === 1 ? 'Izin lokasi ditolak. Aktifkan lokasi untuk browser ini.' : 'Lokasi tidak terbaca. Pastikan GPS aktif.'; renderLokasi(); },
+  { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+
+// ---------- Kamera ----------
+let FOTO = { data: '', lat: null };
+function sheetHtml(aksi, a) {
+  return `<div class="sheet" id="sheet" hidden><div class="sheet-card">
+    <div class="sheet-head"><strong>Foto Absen ${aksi === 'masuk' ? 'Masuk' : 'Pulang'} <span id="shTitle">${aksi === 'pulang' && a && a.shift ? '· Shift ' + e(a.shift) : ''}</span></strong>
+      <button type="button" class="x" id="btnTutup" aria-label="Tutup">✕</button></div>
+    <div class="cam"><video id="video" playsinline autoplay muted></video><canvas id="canvas" hidden></canvas><div class="cam-msg" id="camMsg">Membuka kamera…</div></div>
+    <div class="sheet-loc" id="sheetLoc"></div>
+    <form id="formAbsen">
+      <input name="keterangan" id="fKet" placeholder="Catatan (opsional)" maxlength="200">
+      <div class="sheet-actions" id="actAmbil">
+        <label class="btn ghost" id="lblFile" hidden>Pakai kamera HP<input type="file" accept="image/*" capture="user" id="fileCam" hidden></label>
+        <button type="button" class="btn primary big" id="btnJepret">${ikon('cam')} Ambil Foto</button>
+      </div>
+      <div class="sheet-actions" id="actKirim" hidden>
+        <button type="button" class="btn ghost" id="btnUlang">Ulangi</button>
+        <button type="submit" class="btn primary big" id="btnKirim">Kirim Absen</button>
+      </div>
+    </form></div></div>`;
+}
+function pasangKamera(aksi) {
+  const $ = id => document.getElementById(id);
+  const sheet = $('sheet'), video = $('video'), canvas = $('canvas'), camMsg = $('camMsg');
+  let stream = null;
+  const shiftDipilih = () => { const ps = document.querySelector('input[name=pilih_shift]:checked'); return ps ? ps.value : (D.absen && D.absen.shift) || ''; };
+
+  async function buka() {
+    sheet.hidden = false; document.body.classList.add('noscroll');
+    FOTO = { data: '', lat: null }; tampilAmbil(); renderLokasi();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
+      video.srcObject = stream; camMsg.hidden = true; video.play().catch(() => {});
+    } catch (err) {
+      camMsg.hidden = false; camMsg.textContent = 'Kamera tidak bisa dibuka di browser ini. Ketuk "Pakai kamera HP".';
+      $('lblFile').hidden = false; $('btnJepret').hidden = true;
+    }
+  }
+  function tutup() {
+    sheet.hidden = true; document.body.classList.remove('noscroll');
+    if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+  }
+  function tampilAmbil() { video.hidden = false; canvas.hidden = true; $('actAmbil').hidden = false; $('actKirim').hidden = true; }
+
+  // Foto + cap waktu, tanggal, lokasi
+  function cetak(src, sw, sh, mirror) {
+    const W = 720, H = 960;
+    canvas.width = W; canvas.height = H;
+    const c = canvas.getContext('2d');
+    const s = Math.max(W / sw, H / sh), dw = sw * s, dh = sh * s;
+    c.save(); if (mirror) { c.translate(W, 0); c.scale(-1, 1); }
+    c.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh); c.restore();
+    const g = c.createLinearGradient(0, H - 340, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.8)');
+    c.fillStyle = g; c.fillRect(0, H - 340, W, 340);
+    const F = '"Plus Jakarta Sans", system-ui, sans-serif', j = jamStr();
+    c.fillStyle = '#fff'; c.font = '800 92px ' + F; c.fillText(j.slice(0, 5), 32, H - 170);
+    const wJam = c.measureText(j.slice(0, 5)).width, x2 = 32 + wJam + 44;
+    c.fillStyle = '#facc15'; c.fillRect(32 + wJam + 20, H - 242, 6, 72);
+    c.fillStyle = '#fff'; c.font = '700 28px ' + F; c.fillText(tglStr(), x2, H - 212, W - x2 - 24);
+    c.font = '600 25px ' + F;
+    const sh2 = shiftDipilih();
+    c.fillText('ABSEN ' + aksi.toUpperCase() + (sh2 ? ' ' + sh2.toUpperCase() : '') + ' · ' + j, x2, H - 177, W - x2 - 24);
+    c.font = '700 30px ' + F; c.fillText('📍 ' + D.nama_tempat, 32, H - 115, W - 64);
+    c.font = '500 23px ' + F;
+    const st = statusLokasi();
+    const koor = pos ? pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6) + ' (±' + Math.round(pos.coords.accuracy) + ' m)' : 'Lokasi belum terbaca';
+    c.fillText(koor + (st.d !== undefined ? ' · ' + fmtJarak(st.d) + ' dari titik' : ''), 32, H - 76, W - 64);
+    c.fillText(D.pegawai.nama, 32, H - 40, W - 64);
+    FOTO = {
+      data: canvas.toDataURL('image/jpeg', 0.72), shift: sh2, blok: cekBlok(), gps_flag: cekGps(),
+      lat: pos ? pos.coords.latitude : null, lng: pos ? pos.coords.longitude : null, akurasi: pos ? pos.coords.accuracy : null,
+    };
+    video.hidden = true; canvas.hidden = false; camMsg.hidden = true;
+    $('actAmbil').hidden = true; $('actKirim').hidden = false;
+    renderLokasi();
+  }
+
+  $('btnAbsen').addEventListener('click', () => { const s = shiftDipilih(); if (s && aksi === 'masuk') $('shTitle').textContent = '· Shift ' + s; buka(); });
+  $('btnTutup').addEventListener('click', tutup);
+  $('btnJepret').addEventListener('click', () => { if (video.videoWidth) cetak(video, video.videoWidth, video.videoHeight, true); });
+  $('btnUlang').addEventListener('click', () => { FOTO = { data: '', lat: null }; if (stream) tampilAmbil(); else $('fileCam').click(); });
+  $('fileCam').addEventListener('change', ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => { cetak(img, img.naturalWidth, img.naturalHeight, false); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  });
+  $('formAbsen').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (D.wajib_foto && !FOTO.data) return;
+    const b = $('btnKirim'); b.disabled = true; b.dataset.kirim = '1'; b.textContent = 'Mengirim…';
+    try {
+      const r = await api('absen', {
+        token: TOKEN, device: DEV, aksi, shift: FOTO.shift, foto: FOTO.data, lat: FOTO.lat, lng: FOTO.lng, akurasi: FOTO.akurasi,
+        touch: sentuh, blok: FOTO.blok, gps_flag: FOTO.gps_flag, keterangan: $('fKet').value,
+      });
+      tutup(); await muatUlang(r.pesan, 'ok');
+    } catch (err) {
+      if (err.sesi) { tutup(); keluarSesi(); return tampilLogin(); }
+      tutup(); await muatUlang(err.message, 'err');
+    }
+  });
+}
+
+// ================= MULAI =================
+function rute() {
+  if (location.hash === '#daftar') return tampilDaftar();
+  if (TOKEN) return muatHome();
+  tampilLogin();
+}
+window.addEventListener('hashchange', rute);
+rute();
+</script>
+</body>
+</html>
