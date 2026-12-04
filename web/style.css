@@ -301,3 +301,64 @@ label.check.setuju input{margin-top:.2rem}
 .cocok{display:inline-block;font-size:.72rem;font-weight:700;color:var(--brand);margin-top:.15rem}
 .thumb.wajah-ref{width:34px;height:44px;border-radius:8px}
 .wajah-cell{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+
+/* ---------- v11: panel admin nyaman di semua ukuran layar ---------- */
+.mode-admin{font-size:clamp(14px,13px + .25vw,16px)}
+.mode-admin .two-col{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}
+.mode-admin .two-col>*{min-width:0}
+.mode-admin .admin-main main>*{min-width:0}
+@media (min-width:1600px){.admin-main main{max-width:1400px}}
+@media (max-width:1180px) and (min-width:901px){
+  .mode-admin .sidebar{width:208px}
+  .admin-main{margin-left:208px}
+  .admin-main main{padding:1.4rem 1.2rem 2.5rem}
+}
+@media (max-width:1440px){.mode-admin .two-col{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1440px) and (min-width:721px){.mode-admin .two-col>.card:first-child{max-width:none}.mode-admin .two-col>.card:first-child form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 1rem;align-items:end}}
+@media (max-width:900px){
+  .sidebar nav a{font-size:.7rem}
+  .mode-admin .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+}
+@media (max-width:720px){
+  .admin-main main{padding:1rem .75rem 1.5rem}
+  .mode-admin .card{padding:1rem;border-radius:14px}
+  .mode-admin .card.flush{padding:0;background:transparent;border:0;box-shadow:none}
+  .mode-admin .stats{grid-template-columns:1fr 1fr;gap:.5rem}
+  .mode-admin .stat{padding:.7rem .8rem;font-size:.78rem}
+  .mode-admin .stat .n,.mode-admin .stat>span:first-child{font-size:1.45rem}
+  .mode-admin .stat:first-child:nth-last-child(odd){grid-column:1/-1}
+  h1{font-size:1.2rem}
+  /* Tabel berubah jadi kartu */
+  .mode-admin table.list,.mode-admin table.list tbody{display:block;width:100%}
+  .mode-admin table.list thead{display:none}
+  .mode-admin table.list tr{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:.55rem .8rem;margin-bottom:.6rem;box-shadow:var(--shadow)}
+  .mode-admin table.list td{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.4rem 0;border:0;border-bottom:1px dashed var(--line);text-align:right;white-space:normal}
+  .mode-admin table.list td:last-child{border-bottom:0}
+  .mode-admin table.list td::before{content:attr(data-label);font-size:.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:left;flex:none;max-width:45%}
+  .mode-admin table.list td:first-child{justify-content:flex-start;text-align:left;font-size:1rem;padding-top:.2rem}
+  .mode-admin table.list td:first-child::before{display:none}
+  .mode-admin table.list td.aksi,.mode-admin table.list td.full{justify-content:flex-end}
+  .mode-admin table.list td.full{justify-content:center;text-align:center}
+  .mode-admin table.list td.aksi::before,.mode-admin table.list td.full::before{display:none}
+  .mode-admin table.list td>*{max-width:100%}
+  .mode-admin table.list .act{flex-wrap:wrap;justify-content:flex-end}
+  .mode-admin .table-wrap{overflow:visible}
+  .mode-admin .card.flush .table-wrap,.mode-admin .card .table-wrap:has(table.matrix){overflow-x:auto}
+  .mode-admin .wajah-cell{justify-content:flex-end}
+  .mode-admin input,.mode-admin select,.mode-admin textarea{font-size:16px}
+}
+@media (max-width:720px){
+  .mode-admin table.rekap td:first-child{display:none}
+  .mode-admin table.rekap td:nth-child(2){justify-content:flex-start;font-weight:700;font-size:1rem}
+  .mode-admin table.rekap td:nth-child(2)::before{display:none}
+  .mode-admin .card table.list tr{box-shadow:none;background:#fafbfa}
+}
+@media (max-width:720px){
+  .mode-admin table.rekap tr{display:grid;grid-template-columns:1fr 1fr;column-gap:1.1rem}
+  .mode-admin table.rekap td:nth-child(2){grid-column:1/-1}
+  .mode-admin table.rekap td:last-child{border-bottom:1px dashed var(--line)}
+  .mode-admin table.rekap td::before{font-size:.68rem}
+}
+@media (max-width:1440px) and (min-width:721px){
+  .mode-admin .two-col>.card:first-child form>:not(label),.mode-admin .two-col>.card:first-child form>label.check{grid-column:1/-1;justify-self:start}
+}

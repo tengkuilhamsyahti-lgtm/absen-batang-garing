@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -95,6 +95,16 @@ function shell(hal, isi) {
     <div class="me"><span class="avatar">A</span><div><strong>Admin</strong><small>Administrator</small></div></div>
   </aside><div class="admin-main"><main id="main">${isi}</main></div>`;
 }
+// Beri label kolom pada setiap sel tabel, supaya di HP tabel tampil sebagai kartu yang mudah dibaca.
+function labelTabel() {
+  root.querySelectorAll('table.list').forEach(t => {
+    const h = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
+      if (td.colSpan > 1) td.classList.add('full'); else if (h[i]) td.dataset.label = h[i]; else td.classList.add('aksi');
+    }));
+  });
+}
+new MutationObserver(labelTabel).observe(root, { childList: true, subtree: true });
 const loading = hal => shell(hal, '<div class="loading">Memuat data…</div>');
 function lihatFoto(url, judul) {
   document.getElementById('lbImg').src = url; document.getElementById('lbJudul').textContent = judul;
@@ -263,7 +273,7 @@ async function halRekap(bulan, tahun) {
       </div>
       <div id="dlStatus" hidden><div class="progress"><div id="dlBar"></div></div><p class="muted small" id="dlTeks"></p></div>
     </div>
-    <div class="card"><h2>Ringkasan per Pegawai</h2><div class="table-wrap"><table>
+    <div class="card"><h2>Ringkasan per Pegawai</h2><div class="table-wrap"><table class="list rekap">
       <thead><tr><th>No</th><th>Nama</th><th title="Hari kerja sampai hari ini">Hari Kerja</th><th>Hadir</th><th>☀️ Siang</th><th>🌙 Malam</th><th>Terlambat</th><th>Pulang Cepat</th><th>Izin</th><th>Sakit</th><th>Cuti</th><th>Dinas Luar</th><th>Alpa</th><th>Total Jam Kerja</th><th>% Hadir</th></tr></thead>
       <tbody>${R.pegawai.map((p, i) => { const x = R.ringkas[p.id]; return `<tr class="${p.aktif ? '' : 'nonaktif'}"><td>${i + 1}</td><td>${e(p.nama)}</td>
         <td>${x.hari_kerja}</td><td>${x.hadir}</td><td>${x.Siang}</td><td>${x.Malam}</td><td class="${x.terlambat ? 'txt-late' : ''}">${x.terlambat}</td><td>${x.pulang_cepat}</td>
@@ -410,7 +420,7 @@ async function halPegawai(editId) {
     <div class="share"><div class="share-ic">${ikon('link')}</div>
       <div class="share-body"><strong>${d.pengaturan.daftar_buka === '1' ? 'Link pendaftaran untuk pegawai baru' : 'Pendaftaran mandiri sedang ditutup (buka di Pengaturan)'}</strong><code>${e(linkPegawai())}#daftar</code></div>
       <button type="button" class="btn" id="btnSalinD">Salin link</button></div>
-    ${antre.length ? `<div class="card pending-card"><h2>Menunggu persetujuan (${antre.length})</h2><div class="table-wrap"><table>
+    ${antre.length ? `<div class="card pending-card"><h2>Menunggu persetujuan (${antre.length})</h2><div class="table-wrap"><table class="list">
       <thead><tr><th>Wajah</th><th>Nama</th><th>No. HP / WA</th><th>Kode</th><th>HP</th><th></th></tr></thead><tbody>
       ${antre.map(p => `<tr><td>${fotoAcuan(p, d.foto) || '<span class="muted small">–</span>'}</td><td><strong>${e(p.nama)}</strong></td><td><a href="https://wa.me/${e(String(p.no_hp || '').replace(/^\+/, '').replace(/^0/, '62'))}" target="_blank" rel="noopener">${e(p.no_hp)}</a></td>
         <td class="kode-sel">${e(p.kode)}</td><td class="small">${e(p.device_info)}</td>
@@ -433,7 +443,7 @@ async function halPegawai(editId) {
           <label>No. HP / WA<input name="no_hp" type="tel" inputmode="tel"></label>
           <p class="muted small">Kode absen 6 angka dibuat otomatis. Berikan kode itu ke pegawai untuk masuk.</p>
           <button class="btn primary">Tambah</button></form>`}</div>
-      <div class="card"><h2>Daftar Pegawai (${list.length})</h2><div class="table-wrap"><table>
+      <div class="card"><h2>Daftar Pegawai (${list.length})</h2><div class="table-wrap"><table class="list">
         <thead><tr><th>Nama</th><th>NIP</th><th>No. HP</th><th>Kode Absen</th><th>Wajah</th><th>HP Terdaftar</th><th>Status</th><th></th></tr></thead><tbody>
         ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td>${e(p.nama)}</td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
           <td><span class="kode-sel">${e(p.kode)}</span><br><button class="btn small" data-a="kode_baru" data-id="${p.id}" data-nama="${e(p.nama)}">Kode baru</button></td>
