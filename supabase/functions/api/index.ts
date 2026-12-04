@@ -315,7 +315,8 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const n = sekarang();
     const { absen } = await absenAktif(p.id, s);
     if (absen) gagal("Hari ini Anda sudah punya catatan absen.");
-    const cuti = b.aksi === "cuti";
+    if (b.aksi !== "cuti") gagal("Izin sakit dicatat oleh admin. Hubungi admin.");
+    const cuti = true;
     const jatah = Math.max(0, +(s.jatah_libur || 2));
     if (cuti && await cutiTerpakai(p.id, n.ym) >= jatah) gagal(`Jatah cuti bulan ini sudah habis (${jatah} kali).`);
     await q(db.from("absensi").insert({ pegawai_id: p.id, tanggal: n.tgl, status: cuti ? "Cuti" : "Sakit", keterangan: teks(b.keterangan), ip_masuk: c.ip }));

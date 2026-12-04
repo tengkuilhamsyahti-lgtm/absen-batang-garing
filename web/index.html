@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -260,12 +260,7 @@ function renderHome(flash, tipe = 'ok') {
         ${aksi === 'masuk' && !D.ada_hari_ini ? `
         <div class="opsi-hari">
           <button type="button" class="btn" id="btnCuti" ${D.sisa_cuti < 1 ? 'disabled' : ''}>🏖️ Cuti Bulanan<small>Sisa ${D.sisa_cuti} dalam bulan ${bln}</small></button>
-          <button type="button" class="btn" id="btnSakit">🤒 Sakit<small>Tidak bisa masuk</small></button>
-        </div>
-        <form id="fSakit" hidden style="margin-top:.6rem">
-          <input name="keterangan" maxlength="200" placeholder="Keterangan sakit (opsional), mis. demam">
-          <button class="btn primary block" style="margin-top:.5rem">Kirim Sakit</button>
-        </form>` : ''}`
+        </div>` : ''}`
       : a.status !== 'Hadir' ? `<div class="done-box info">Status hari ini: <strong>${e(a.status)}</strong>${a.keterangan ? '<br>' + e(a.keterangan) : ''}</div>`
       : '<div class="done-box">✓ Absen hari ini sudah lengkap. Terima kasih!</div>'}
     </section>
@@ -307,14 +302,6 @@ function renderHome(flash, tipe = 'ok') {
   if (bc) bc.onclick = () => {
     if (!confirm('Ambil cuti bulanan hari ini? Jatah cuti bulan ini berkurang 1.')) return;
     kirimCutiSakit('cuti', '', bc);
-  };
-  const bs = document.getElementById('btnSakit');
-  if (bs) bs.onclick = () => { const f = document.getElementById('fSakit'); f.hidden = !f.hidden; };
-  const fs = document.getElementById('fSakit');
-  if (fs) fs.onsubmit = ev => {
-    ev.preventDefault();
-    if (!confirm('Kirim keterangan sakit untuk hari ini?')) return;
-    kirimCutiSakit('sakit', fs.keterangan.value, fs.querySelector('button'));
   };
   if (!window.isSecureContext && location.hostname !== 'localhost') {
     const w = document.createElement('div'); w.className = 'alert err';
