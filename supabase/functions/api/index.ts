@@ -159,7 +159,18 @@ function vektorWajah(v: unknown): number[] | null {
 }
 const jarakWajah = (a: number[], b: number[]) => Math.sqrt(a.reduce((t, x, i) => t + (x - b[i]) ** 2, 0));
 const cekWajahAktif = (s: Record<string, string>) => s.wajah_cek !== "0";
-const ambangWajah = (s: Record<string, string>) => { const x = +s.wajah_ambang; return x > 0.2 && x < 1 ? x : 0.55; };
+const ambangWajah = (s: Record<string, string>) => { const x = +s.wajah_ambang; return x > 0.2 && x < 1 ? x : 0.6; };
+// Jarak terdekat ke salah satu acuan wajah (foto pendaftaran + beberapa selfie absen yang sudah pasti cocok).
+const acuanWajah = (p: any): number[][] => [p.wajah, ...(Array.isArray(p.wajah_tambahan) ? p.wajah_tambahan : [])].filter((v) => Array.isArray(v) && v.length === 128);
+const jarakTerdekat = (v: number[], refs: number[][]) => Math.min(...refs.map((r) => jarakWajah(v, r)));
+// Selfie yang sangat cocok disimpan sebagai acuan tambahan (maks 5) agar pengenalan makin peka terhadap
+// perubahan cahaya, sudut, atau penampilan. Hanya selfie yang skornya jauh di bawah ambang yang dipakai.
+async function belajarWajah(p: any, v: number[], skor: number) {
+  if (skor > 0.42) return;
+  const tambah = Array.isArray(p.wajah_tambahan) ? p.wajah_tambahan : [];
+  if (acuanWajah(p).some((r) => jarakWajah(v, r) < 0.18)) return; // sudah ada yang mirip sekali
+  await db.from("pegawai").update({ wajah_tambahan: [...tambah, v].slice(-5) }).eq("id", p.id);
+}
 
 async function cutiTerpakai(pid: number, ym: string) {
   const { count } = await db.from("absensi").select("*", { count: "exact", head: true })
@@ -286,11 +297,12 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         // Pegawai lama / ditambah admin: selfie absen pertama dijadikan acuan wajah.
         const fw = `wajah/${p.id}_${acak(4)}.jpg`;
         const cp = await db.storage.from("foto").copy(foto, fw);
-        await q(db.from("pegawai").update({ wajah: v, foto_wajah: cp.error ? null : fw, wajah_at: new Date().toISOString() }).eq("id", p.id));
+        await q(db.from("pegawai").update({ wajah: v, foto_wajah: cp.error ? null : fw, wajah_at: new Date().toISOString(), wajah_tambahan: [] }).eq("id", p.id));
         wFlag = "acuan wajah baru, mohon dicek";
       } else {
-        wSkor = Math.round(jarakWajah(v, p.wajah) * 1000) / 1000;
-        if (wSkor > ambangWajah(s)) {
+        wSkor = Math.round(jarakTerdekat(v, acuanWajah(p)) * 1000) / 1000;
+        if (wSkor <= ambangWajah(s)) await belajarWajah(p, v, wSkor).catch(() => {});
+        else {
           wFlag = "wajah tidak cocok dengan foto pendaftaran";
           wPesan = " Wajah kurang mirip dengan foto pendaftaran, absen ditandai untuk diperiksa admin.";
         }
@@ -405,7 +417,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       case "reset_wajah": {
         const p = await q(db.from("pegawai").select("foto_wajah").eq("id", id).maybeSingle());
         if (p?.foto_wajah) await db.storage.from("foto").remove([p.foto_wajah]);
-        await q(db.from("pegawai").update({ wajah: null, foto_wajah: null, wajah_at: null }).eq("id", id));
+        await q(db.from("pegawai").update({ wajah: null, foto_wajah: null, wajah_at: null, wajah_tambahan: [] }).eq("id", id));
         return { pesan: "Acuan wajah dihapus. Selfie absen berikutnya akan menjadi acuan wajah baru." };
       }
       case "kode_baru": { const k = await kodeBaru(); await q(db.from("pegawai").update({ kode: k }).eq("id", id)); return { pesan: `Kode absen baru: ${k}. Kode lama tidak bisa dipakai lagi.` }; }
