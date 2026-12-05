@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -87,6 +87,8 @@ function tampilDaftar(pesan, v = {}) {
       <form id="fDaftar">
         <label>Nama lengkap<input name="nama" required minlength="3" autocomplete="name" value="${e(v.nama)}"></label>
         <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" autocomplete="tel" value="${e(v.no_hp)}"></label>
+        <label>Email<input name="email" type="email" inputmode="email" required placeholder="nama@gmail.com" autocomplete="email" value="${e(v.email)}"></label>
+        <p class="muted small" style="margin-top:-.4rem">Laporan absen mingguan (telat, tidak masuk, lupa absen) dikirim ke email ini setiap Senin.</p>
         <div id="secWajah"><span class="lbl-text">Foto wajah</span>
         <div class="cam cam-daftar"><video id="vWajah" playsinline autoplay muted hidden></video><canvas id="cWajah" hidden></canvas>
           <div class="cam-msg" id="mWajah">Foto wajah dipakai untuk mencocokkan selfie setiap kali Anda absen.</div></div>
@@ -111,7 +113,7 @@ function tampilDaftar(pesan, v = {}) {
     if (wajibWajah && !WD.vektor) { tampilInfoWajah(WD.sibuk ? 'Tunggu, wajah sedang diperiksa…' : 'Ambil foto wajah dulu sampai muncul tanda ✓.', 'bad'); return; }
     const b = document.getElementById('btnDaftar'); b.disabled = true; b.textContent = 'Mengirim…';
     try {
-      const r = await api('daftar', { nama: fd.nama, no_hp: fd.no_hp, touch: sentuh, device: DEV,
+      const r = await api('daftar', { nama: fd.nama, no_hp: fd.no_hp, email: fd.email, touch: sentuh, device: DEV,
         wajah: WD.vektor, foto_wajah: WD.data, setuju_wajah: !!fd.setuju_wajah });
       tutupKameraDaftar(); WD = { data: '', vektor: null };
       if (r.token) { TOKEN = r.token; simpan.set('bg_token', TOKEN); }
@@ -265,6 +267,12 @@ function renderHome(flash, tipe = 'ok') {
       : a.status !== 'Hadir' ? `<div class="done-box info">Status hari ini: <strong>${e(a.status)}</strong>${a.keterangan ? '<br>' + e(a.keterangan) : ''}</div>`
       : '<div class="done-box">✓ Absen hari ini sudah lengkap. Terima kasih!</div>'}
     </section>
+    ${D.pegawai.email ? '' : `<section class="panel email-card">
+      <h2>📧 Masukkan email kamu</h2>
+      <p class="muted small">Setiap Senin pagi kamu akan menerima laporan absen minggu lalu: terlambat, tidak masuk, atau lupa absen pulang.</p>
+      <form id="fEmail" class="email-form"><input name="email" type="email" inputmode="email" autocomplete="email" required placeholder="nama@gmail.com">
+        <button class="btn primary">Simpan</button></form>
+    </section>`}
     <section class="panel">
       <div class="panel-head"><h2>Bulan ${bln}</h2></div>
       <div class="mini-stats">
@@ -293,6 +301,13 @@ function renderHome(flash, tipe = 'ok') {
   tick(); timerJam = setInterval(tick, 500);
 
   document.getElementById('navAbsen').onclick = ev => { ev.preventDefault(); muatHome(); };
+  const fEmail = document.getElementById('fEmail');
+  if (fEmail) fEmail.onsubmit = async ev => {
+    ev.preventDefault();
+    const bt = fEmail.querySelector('button'); bt.disabled = true; bt.textContent = 'Menyimpan…';
+    try { const x = await api('simpan_email', { token: TOKEN, device: DEV, email: fEmail.email.value }); await muatUlang(x.pesan, 'ok'); }
+    catch (err) { if (err.sesi) { keluarSesi(); return tampilLogin(); } bt.disabled = false; bt.textContent = 'Simpan'; toast(err.message, 'err'); }
+  };
   document.getElementById('navKeluar').onclick = async ev => {
     ev.preventDefault();
     if (!confirm('Keluar dari akun ini?')) return;

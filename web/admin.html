@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -436,6 +436,7 @@ async function halPegawai(editId) {
           <label>Nama lengkap<input name="nama" required value="${e(ed.nama)}"></label>
           <label>NIP / No. Pegawai<input name="nip" value="${e(ed.nip)}"></label>
           <label>No. HP / WA<input name="no_hp" type="tel" value="${e(ed.no_hp)}"></label>
+          <label>Email (laporan mingguan)<input name="email" type="email" value="${e(ed.email)}" placeholder="nama@gmail.com"></label>
           <label>Kode absen<input value="${e(ed.kode)}" disabled></label>
           <label class="check"><input type="checkbox" name="aktif" ${ed.aktif ? 'checked' : ''}> Pegawai aktif</label>
           <label class="check"><input type="checkbox" name="sabtu_penuh" ${ed.sabtu_penuh ? 'checked' : ''}> Sabtu masuk penuh (${SHP[0]}–${SHP[1]}, pagi sampai malam)</label>
@@ -450,7 +451,7 @@ async function halPegawai(editId) {
           <button class="btn primary">Tambah</button></form>`}</div>
       <div class="card"><h2>Daftar Pegawai (${list.length})</h2><div class="table-wrap"><table class="list">
         <thead><tr><th>Nama</th><th>NIP</th><th>No. HP</th><th>Kode Absen</th><th>Wajah</th><th>HP Terdaftar</th><th>Status</th><th></th></tr></thead><tbody>
-        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td>${e(p.nama)}</td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
+        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td><div>${e(p.nama)}</div><small class="${p.email ? 'muted' : 'txt-bad'}">${p.email ? e(p.email) : 'belum isi email'}</small></td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
           <td><span class="kode-sel">${e(p.kode)}</span><br><button class="btn small" data-a="kode_baru" data-id="${p.id}" data-nama="${e(p.nama)}">Kode baru</button></td>
           <td>${p.wajah_at ? `<div class="wajah-cell">${fotoAcuan(p, d.foto)}<button class="btn small danger" data-a="reset_wajah" data-id="${p.id}" data-nama="${e(p.nama)}">Reset wajah</button></div>`
             : '<span class="badge" title="Selfie absen berikutnya akan menjadi acuan wajah">Belum ada</span>'}</td>
@@ -484,6 +485,34 @@ async function halPegawai(editId) {
 }
 
 // ================= PENGATURAN =================
+// Laporan mingguan via email: status pengirim, contoh laporan, kirim manual.
+function pasangLaporan(d) {
+  const $ = id => document.getElementById(id);
+  const nama = id => (d.pegawai.find(p => p.id == id) || {}).nama || '';
+  A('admin_laporan', { aksi: 'status' }).then(x => {
+    $('lapStatus').innerHTML = x.email_siap
+      ? `<span class="badge ok">✓ Siap</span> Dikirim dari <b>${e(x.pengirim)}</b>. Laporan berikutnya: minggu ${tglIndo(x.awal)} – ${tglIndo(x.akhir)} bila dikirim sekarang.`
+      : `<div class="alert warn" style="margin:.4rem 0">Email pengirim <b>${e(x.pengirim)}</b> belum tersambung. Pemilik akun Gmail itu perlu membuat <b>Sandi Aplikasi</b> (Akun Google → Keamanan → Verifikasi 2 Langkah → Sandi aplikasi), lalu menyimpannya di Supabase sebagai secret <code>GMAIL_APP_PASSWORD</code>. Contoh laporan tetap bisa dilihat.</div>`;
+    $('lapLog').innerHTML = x.log && x.log.length ? `<span class="lbl-text">Pengiriman terakhir</span><ul class="lap-log">${x.log.map(l => `<li><span class="badge ${l.status === 'terkirim' ? 'ok' : 'bad'}">${e(l.status)}</span> ${e(nama(l.pegawai_id) || l.email)} · ${e(l.email)} · ${new Date(l.waktu).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' })}${l.pesan ? `<br><small class="txt-bad">${e(l.pesan)}</small>` : ''}</li>`).join('')}</ul>` : '';
+    $('lapKirim1').disabled = $('lapKirimSemua').disabled = !x.email_siap;
+  }).catch(err => { $('lapStatus').textContent = err.message; });
+  $('lapLihat').onclick = async () => {
+    try {
+      const x = await A('admin_laporan', { aksi: 'pratinjau', pegawai_id: +$('lapPeg').value });
+      const dl = $('dlgEdit');
+      dl.innerHTML = `<div class="dlg-lap"><div class="row-between"><div><strong>${e(x.subjek)}</strong><br><small class="muted">Untuk: ${e(x.ke || 'belum ada email')}</small></div><button class="btn" id="lapTutup">Tutup</button></div><iframe id="lapFrame" title="Contoh laporan"></iframe></div>`;
+      $('lapFrame').srcdoc = x.html; $('lapTutup').onclick = () => dl.close(); dl.showModal();
+    } catch (err) { toast(err.message, 'err'); }
+  };
+  const kirim = async (btn, data) => {
+    btn.disabled = true; const t = btn.textContent; btn.textContent = 'Mengirim…';
+    try { const x = await A('admin_laporan', Object.assign({ aksi: 'kirim' }, data)); toast(x.pesan, 'ok', 12000); pasangLaporan(d); }
+    catch (err) { toast(err.message, 'err', 12000); }
+    btn.disabled = false; btn.textContent = t;
+  };
+  $('lapKirim1').onclick = function () { kirim(this, { pegawai_id: +$('lapPeg').value }); };
+  $('lapKirimSemua').onclick = function () { if (confirm('Kirim laporan minggu lalu ke semua pegawai yang punya email sekarang?')) kirim(this, {}); };
+}
 async function halPengaturan() {
   loading('pengaturan');
   const [d, u] = await Promise.all([A('admin_data', { bulan: 0 }), A('admin_pemakaian').catch(() => null)]).catch(err => { toast(err.message, 'err'); return [null]; });
@@ -521,6 +550,18 @@ async function halPengaturan() {
       <span class="lbl-text">Hari kerja</span>
       <div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(x => `<label class="chip"><input type="checkbox" name="hari_kerja" value="${x}" ${hk.includes(x) ? 'checked' : ''}><span>${HARI[x]}</span></label>`).join('')}</div>
     </div>
+    <div class="card" id="cardLaporan"><h2>📧 Laporan Mingguan via Email</h2>
+      <p class="muted small">Setiap <b>Senin pukul 08:00 WIB</b> setiap pegawai yang sudah mengisi email menerima laporan absen minggu lalu (Senin–Minggu): terlambat, tidak masuk, lupa absen pulang, dan pulang lebih awal.</p>
+      ${sw('laporan_email', 'Kirim laporan mingguan otomatis')}
+      <div id="lapStatus" class="muted small">Memeriksa email pengirim…</div>
+      <div class="lap-aksi">
+        <select id="lapPeg">${d.pegawai.filter(p => p.aktif && !p.pending).map(p => `<option value="${p.id}">${e(p.nama)}${p.email ? '' : ' (belum isi email)'}</option>`).join('')}</select>
+        <button type="button" class="btn" id="lapLihat">Lihat contoh laporan</button>
+        <button type="button" class="btn" id="lapKirim1">Kirim ke pegawai ini</button>
+        <button type="button" class="btn primary" id="lapKirimSemua">Kirim ke semua sekarang</button>
+      </div>
+      <div id="lapLog"></div>
+    </div>
     ${u ? `<div class="card"><h2>${ikon('rekap')} Pemakaian Penyimpanan (gratis)</h2>
       <div class="usage"><div><strong>${u.absensi}</strong><span>Data absen</span></div><div><strong>${u.foto_jumlah ?? 0}</strong><span>Foto</span></div>
         <div><strong>${mb(u.foto_bytes || 0)} / 1.024 MB</strong><span>Ruang foto</span></div><div><strong>${mb(u.db_bytes || 0)} / 500 MB</strong><span>Database</span></div></div>
@@ -536,11 +577,12 @@ async function halPengaturan() {
       info.textContent = 'Lokasi terbaca (akurasi ±' + Math.round(p.coords.accuracy) + ' m). Jangan lupa klik Simpan.'; this.disabled = false;
     }, er => { info.textContent = 'Gagal membaca lokasi: ' + (er.code === 1 ? 'izin ditolak.' : 'GPS tidak tersedia.'); this.disabled = false; }, { enableHighAccuracy: true, timeout: 20000 });
   };
+  pasangLaporan(d);
   document.getElementById('fSet').onsubmit = async ev => {
     ev.preventDefault();
     const fd = new FormData(ev.target), v = Object.fromEntries(fd);
     v.hari_kerja = fd.getAll('hari_kerja');
-    for (const k of ['wajib_lokasi', 'wajib_foto', 'hanya_hp', 'daftar_buka', 'daftar_otomatis', 'wajah_cek']) v[k] = fd.has(k);
+    for (const k of ['wajib_lokasi', 'wajib_foto', 'hanya_hp', 'daftar_buka', 'daftar_otomatis', 'wajah_cek', 'laporan_email']) v[k] = fd.has(k);
     try { const x = await A('admin_pengaturan', { nilai: v }); toast(x.pesan); halPengaturan(); } catch (err) { toast(err.message, 'err'); }
   };
 }

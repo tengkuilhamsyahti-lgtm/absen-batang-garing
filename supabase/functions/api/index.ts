@@ -1,6 +1,7 @@
 // API Absen Batang Garing — satu Edge Function untuk semua aksi.
 // Tabel hanya bisa diakses lewat fungsi ini (RLS aktif tanpa policy; fungsi memakai service role).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import nodemailer from "npm:nodemailer@6.9.16";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -172,6 +173,128 @@ async function belajarWajah(p: any, v: number[], skor: number) {
   await db.from("pegawai").update({ wajah_tambahan: [...tambah, v].slice(-5) }).eq("id", p.id);
 }
 
+
+// ---------- email & laporan mingguan ----------
+const cekEmail = (v: unknown) => {
+  const x = String(v ?? "").trim().toLowerCase().slice(0, 120);
+  return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(x) ? x : null;
+};
+const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const tambahHari = (tgl: string, n: number) => { const d = new Date(tgl + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const tglPendek = (t: string) => `${+t.slice(8)} ${BULAN[+t.slice(5, 7) - 1]} ${t.slice(0, 4)}`;
+const selisihMenit = (dari: string, ke: string) => (menit(ke) - menit(dari) + 1440) % 1440;
+const durasiTeks = (m: number) => `${Math.floor(m / 60)} jam ${m % 60} menit`;
+// Senin–Minggu minggu lalu (dilihat dari tanggal hari ini, WIB).
+function mingguLalu(hariIni: string) {
+  const seninIni = tambahHari(hariIni, -((hariDari(hariIni) + 6) % 7));
+  return { awal: tambahHari(seninIni, -7), akhir: tambahHari(seninIni, -1) };
+}
+
+async function susunLaporan(p: any, s: Record<string, string>, awal: string, akhir: string) {
+  const rows = await q(db.from("absensi").select("*").eq("pegawai_id", p.id).gte("tanggal", awal).lte("tanggal", akhir));
+  const per: Record<string, any> = Object.fromEntries(rows.map((x: any) => [x.tanggal, x]));
+  const sh = daftarShift(s) as Record<string, string[]>;
+  const tol = +(s.toleransi_menit || 0);
+  const hk = String(s.hari_kerja || "0,1,2,3,4,5,6").split(",").map(Number);
+  const mulai = String(p.created_at || "").slice(0, 10);
+  const n = { hadir: 0, telat: 0, telatMenit: 0, alpa: 0, lupa: 0, cepat: 0, lain: 0, menit: 0 };
+  const baris: { tgl: string; masuk: string; pulang: string; ket: string; warna: string }[] = [];
+  for (let t = awal; t <= akhir; t = tambahHari(t, 1)) {
+    const x = per[t];
+    let masuk = "–", pulang = "–", ket = "", warna = "#475569";
+    if (x && x.status === "Hadir") {
+      n.hadir++;
+      const [jm, jp] = x.jadwal_masuk ? [String(x.jadwal_masuk).slice(0, 5), String(x.jadwal_pulang).slice(0, 5)] : (sh[x.shift] || sh.Siang);
+      masuk = String(x.jam_masuk || "").slice(0, 5) || "–"; pulang = String(x.jam_pulang || "").slice(0, 5) || "–";
+      const cat: string[] = [];
+      const d = x.jam_masuk ? selisihMenit(jm, x.jam_masuk) : 0;
+      if (d > tol && d < 720) { n.telat++; n.telatMenit += d; cat.push(`Terlambat ${d} menit`); }
+      if (!x.jam_pulang) { n.lupa++; cat.push("Lupa absen pulang"); }
+      else {
+        const kerja = selisihMenit(x.jam_masuk, x.jam_pulang); n.menit += kerja;
+        if (kerja < selisihMenit(jm, jp) && selisihMenit(jm, x.jam_pulang) < 1200 && selisihMenit(jm, x.jam_pulang) < selisihMenit(jm, jp)) { n.cepat++; cat.push("Pulang lebih awal"); }
+      }
+      ket = (x.shift ? `Shift ${x.shift}` : "Hadir") + (cat.length ? " · " + cat.join(" · ") : " · Tepat waktu");
+      warna = cat.length ? "#b45309" : "#15803d";
+      if (cat.includes("Lupa absen pulang")) warna = "#b91c1c";
+    } else if (x) {
+      n.lain++; ket = x.status + (x.keterangan ? ` (${x.keterangan})` : ""); warna = "#1d4ed8";
+    } else if (hk.includes(hariDari(t)) && t >= mulai) {
+      n.alpa++; ket = "Tidak masuk / tidak absen"; warna = "#b91c1c";
+    } else { ket = "Libur"; warna = "#94a3b8"; }
+    baris.push({ tgl: t, masuk, pulang, ket, warna });
+  }
+  const nama = String(p.nama || "").trim();
+  const panggil = nama.split(/\s+/)[0] ? nama.split(/\s+/)[0][0].toUpperCase() + nama.split(/\s+/)[0].slice(1) : "";
+  const periode = `${tglPendek(awal)} – ${tglPendek(akhir)}`;
+  const masalah = n.telat + n.alpa + n.lupa;
+  const tempat = s.nama_instansi || s.lokasi_nama || "Batang Garing";
+  const pembuka = masalah
+    ? `Berikut catatan absen kamu minggu lalu. Ada ${[n.telat ? `${n.telat}x terlambat` : "", n.alpa ? `${n.alpa} hari tidak masuk` : "", n.lupa ? `${n.lupa}x lupa absen pulang` : ""].filter(Boolean).join(", ")}. Yuk diperbaiki minggu ini ya.`
+    : "Mantap! Minggu lalu kamu tidak pernah terlambat, tidak bolos, dan selalu absen pulang. Terima kasih, pertahankan ya!";
+  const kotak = (v: number | string, l: string, c: string) => `<td width="25%" style="padding:10px 6px;text-align:center;background:#f8fafc;border-radius:10px"><div style="font-size:22px;font-weight:800;color:${c}">${v}</div><div style="font-size:12px;color:#64748b">${l}</div></td>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#eef2f0;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+<div style="max-width:560px;margin:0 auto;padding:20px 12px">
+<div style="background:#0f5132;color:#fff;border-radius:16px 16px 0 0;padding:20px 22px">
+<div style="font-size:13px;opacity:.8">${esc(tempat)} · Laporan Absen Mingguan</div>
+<div style="font-size:21px;font-weight:800;margin-top:4px">Halo ${esc(panggil)} 👋</div>
+<div style="font-size:14px;opacity:.9;margin-top:2px">${esc(periode)}</div></div>
+<div style="background:#fff;border-radius:0 0 16px 16px;padding:20px 22px">
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5">${esc(pembuka)}</p>
+<table role="presentation" width="100%" cellspacing="6" style="border-collapse:separate;margin:0 -6px 12px"><tr>
+${kotak(n.hadir, "Hadir", "#15803d")}${kotak(n.telat, "Terlambat", n.telat ? "#b45309" : "#0f172a")}${kotak(n.alpa, "Tidak masuk", n.alpa ? "#b91c1c" : "#0f172a")}${kotak(n.lupa, "Lupa pulang", n.lupa ? "#b91c1c" : "#0f172a")}
+</tr></table>
+<table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px">
+<tr style="background:#f1f5f9;color:#475569"><th align="left" style="padding:8px">Hari</th><th align="left" style="padding:8px">Masuk</th><th align="left" style="padding:8px">Pulang</th><th align="left" style="padding:8px">Keterangan</th></tr>
+${baris.map((b) => `<tr style="border-top:1px solid #e2e8f0"><td style="padding:8px;white-space:nowrap">${HARI[hariDari(b.tgl)]}<br><span style="color:#94a3b8;font-size:12px">${tglPendek(b.tgl)}</span></td><td style="padding:8px">${b.masuk}</td><td style="padding:8px">${b.pulang}</td><td style="padding:8px;color:${b.warna};font-weight:600">${esc(b.ket)}</td></tr>`).join("")}
+</table>
+<p style="margin:16px 0 0;font-size:13px;color:#64748b">Total jam kerja tercatat: <b>${durasiTeks(n.menit)}</b>${n.telat ? ` · total terlambat ${n.telatMenit} menit` : ""}.</p>
+<p style="margin:12px 0 0;font-size:13px;color:#64748b">Kalau ada yang tidak sesuai (misalnya sudah absen tapi tercatat tidak masuk), hubungi admin ${esc(tempat)}.</p>
+</div><p style="text-align:center;font-size:11px;color:#94a3b8;margin:12px 0">Email ini dikirim otomatis setiap Senin oleh sistem absen ${esc(tempat)}.</p></div></body></html>`;
+  const text = [`Halo ${panggil},`, `Laporan absen ${tempat} ${periode}.`, pembuka, "",
+    ...baris.map((b) => `${HARI[hariDari(b.tgl)]} ${tglPendek(b.tgl)}: masuk ${b.masuk}, pulang ${b.pulang} - ${b.ket}`), "",
+    `Hadir ${n.hadir}, terlambat ${n.telat}, tidak masuk ${n.alpa}, lupa absen pulang ${n.lupa}. Total jam kerja ${durasiTeks(n.menit)}.`].join("\n");
+  return { subjek: `Laporan Absen Mingguan ${periode} · ${tempat}`, html, text, ringkas: n, periode };
+}
+
+let smtp: any = null;
+function pengirim() {
+  const pass = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
+  if (!pass) return null;
+  const user = Deno.env.get("GMAIL_USER") || "batanggaringcoffe@gmail.com";
+  if (!smtp) smtp = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass } });
+  return { user, t: smtp };
+}
+async function kirimLaporan(p: any, s: Record<string, string>, awal: string, akhir: string) {
+  const kp = pengirim();
+  if (!kp) return { ok: false, pesan: "Email pengirim belum disiapkan (sandi aplikasi Gmail belum diisi)." };
+  const L = await susunLaporan(p, s, awal, akhir);
+  try {
+    await kp.t.sendMail({ from: `"${(s.nama_instansi || "Batang Garing").replace(/"/g, "")} Absensi" <${kp.user}>`, to: p.email, subject: L.subjek, html: L.html, text: L.text });
+    await db.from("laporan_kirim").insert({ minggu_awal: awal, pegawai_id: p.id, email: p.email, status: "terkirim" });
+    return { ok: true, pesan: "terkirim" };
+  } catch (e) {
+    const m = String((e as Error)?.message || e).slice(0, 300);
+    await db.from("laporan_kirim").insert({ minggu_awal: awal, pegawai_id: p.id, email: p.email, status: "gagal", pesan: m });
+    return { ok: false, pesan: m };
+  }
+}
+async function kirimSemua(s: Record<string, string>, awal: string, akhir: string, ulang = false) {
+  const peg = await q(db.from("pegawai").select("*").eq("aktif", true).eq("pending", false).not("email", "is", null));
+  const sudah = ulang ? [] : await q(db.from("laporan_kirim").select("pegawai_id").eq("minggu_awal", awal).eq("status", "terkirim"));
+  const skip = new Set(sudah.map((x: any) => x.pegawai_id));
+  let ok = 0, gagalN = 0; const err: string[] = [];
+  for (const p of peg) {
+    if (!p.email || skip.has(p.id)) continue;
+    const h = await kirimLaporan(p, s, awal, akhir);
+    if (h.ok) ok++; else { gagalN++; err.push(`${p.nama}: ${h.pesan}`); }
+  }
+  const tanpa = (await q(db.from("pegawai").select("nama").eq("aktif", true).eq("pending", false).is("email", null))).map((x: any) => x.nama);
+  return { terkirim: ok, gagal: gagalN, error: err.slice(0, 5), tanpa_email: tanpa };
+}
+
 async function cutiTerpakai(pid: number, ym: string) {
   const { count } = await db.from("absensi").select("*", { count: "exact", head: true })
     .eq("pegawai_id", pid).eq("status", "Cuti").gte("tanggal", ym + "-01").lte("tanggal", ym + "-31");
@@ -205,6 +328,8 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const nama = teks(b.nama, 80), hp = String(b.no_hp ?? "").replace(/[^0-9+]/g, "");
     if (nama.length < 3) gagal("Isi nama lengkap Anda.");
     if (!/^(\+62|62|0)8\d{7,12}$/.test(hp)) gagal("Nomor HP/WhatsApp tidak valid. Contoh: 081234567890");
+    const email = b.email === undefined ? null : cekEmail(b.email);
+    if (b.email !== undefined && !email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
     if (s.hanya_hp === "1" && !dariHp(c.ua, !!b.touch)) gagal("Pendaftaran harus dilakukan dari HP yang akan dipakai untuk absen.");
     if (typeof b.device !== "string" || !/^[a-f0-9]{48}$/.test(b.device)) gagal("Perangkat tidak dikenali. Muat ulang halaman.");
     const h = await sha256(b.device);
@@ -218,7 +343,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const otomatis = s.daftar_otomatis === "1";
     const kode = await kodeBaru();
     const p = await q(db.from("pegawai").insert({
-      nama, no_hp: hp, kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: namaPerangkat(c.ua), device_at: new Date().toISOString(),
+      nama, no_hp: hp, email, kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: namaPerangkat(c.ua), device_at: new Date().toISOString(),
       wajah, wajah_at: wajah ? new Date().toISOString() : null,
     }).select().single());
     if (wajah) {
@@ -255,13 +380,29 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const jatah = Math.max(0, +(s.jatah_libur || 2));
     return {
       serverMs: Date.now(), tz: TZ, hari_ini: n.tgl,
-      pegawai: { nama: p.nama }, absen, ada_hari_ini: !!hariIni, riwayat,
+      pegawai: { nama: p.nama, email: p.email || null }, absen, ada_hari_ini: !!hariIni, riwayat,
       shift: shiftPegawai(s, p, n.tgl), toleransi: +(s.toleransi_menit || 0),
       lokasi: s.lokasi_lat && s.lokasi_lng ? { nama: s.lokasi_nama, lat: +s.lokasi_lat, lng: +s.lokasi_lng, radius: +s.lokasi_radius } : null,
       wajib_lokasi: s.wajib_lokasi === "1", wajib_foto: s.wajib_foto === "1", nama_tempat: s.lokasi_nama || s.nama_instansi,
       wajah_cek: cekWajahAktif(s),
       jatah_cuti: jatah, sisa_cuti: Math.max(0, jatah - await cutiTerpakai(p.id, n.ym)),
     };
+  },
+
+  async simpan_email(b, c) {
+    const p = await pegawaiDariSesi(b, c.ua);
+    const email = cekEmail(b.email);
+    if (!email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
+    await q(db.from("pegawai").update({ email }).eq("id", p.id));
+    return { pesan: "Email tersimpan. Laporan absen mingguan akan dikirim ke " + email + " setiap Senin pagi.", email };
+  },
+
+  async laporan_mingguan(b) {
+    const s = await pengaturan();
+    if (!s.cron_kunci || String(b.kunci ?? "") !== s.cron_kunci) gagal("Tidak diizinkan.");
+    if (s.laporan_email === "0") return { pesan: "Laporan email dimatikan." };
+    const { awal, akhir } = mingguLalu(sekarang().tgl);
+    return await kirimSemua(s, awal, akhir);
   },
 
   async absen(b, c) {
@@ -385,7 +526,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       akhir = new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
     }
     const [pegawai, absensi, s] = await Promise.all([
-      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at,sabtu_penuh").order("nama")),
+      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at,sabtu_penuh,email").order("nama")),
       q(db.from("absensi").select("*").gte("tanggal", awal).lte("tanggal", akhir).order("tanggal")),
       pengaturan(),
     ]);
@@ -421,11 +562,14 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         return { pesan: "Acuan wajah dihapus. Selfie absen berikutnya akan menjadi acuan wajah baru." };
       }
       case "kode_baru": { const k = await kodeBaru(); await q(db.from("pegawai").update({ kode: k }).eq("id", id)); return { pesan: `Kode absen baru: ${k}. Kode lama tidak bisa dipakai lagi.` }; }
-      case "ubah":
+      case "ubah": {
         if (!nama) gagal("Nama wajib diisi.");
-        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, aktif: !!b.aktif, sabtu_penuh: !!b.sabtu_penuh }).eq("id", id));
+        const em = String(b.email ?? "").trim() ? cekEmail(b.email) : null;
+        if (String(b.email ?? "").trim() && !em) gagal("Alamat email tidak valid.");
+        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, email: em, aktif: !!b.aktif, sabtu_penuh: !!b.sabtu_penuh }).eq("id", id));
         if (!b.aktif) await q(db.from("sesi").delete().eq("peran", "pegawai").eq("ref_id", id));
         return { pesan: `Data ${nama} disimpan.` };
+      }
       case "hapus": {
         const rows = await q(db.from("absensi").select("foto_masuk,foto_pulang").eq("pegawai_id", id));
         const pw = await q(db.from("pegawai").select("foto_wajah").eq("id", id).maybeSingle());
@@ -480,9 +624,37 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) gagal("Format koordinat salah. Contoh: 3.738584, 98.421916");
       out.lokasi_lat = m![1]; out.lokasi_lng = m![2];
     } else { out.lokasi_lat = ""; out.lokasi_lng = ""; }
-    for (const k of ["wajib_lokasi", "wajib_foto", "hanya_hp", "daftar_buka", "daftar_otomatis", "wajah_cek"]) out[k] = v[k] ? "1" : "0";
+    for (const k of ["wajib_lokasi", "wajib_foto", "hanya_hp", "daftar_buka", "daftar_otomatis", "wajah_cek", "laporan_email"]) out[k] = v[k] ? "1" : "0";
     await q(db.from("pengaturan").upsert(Object.entries(out).map(([kunci, nilai]) => ({ kunci, nilai }))));
     return { pesan: "Pengaturan disimpan." };
+  },
+  async admin_laporan(b) {
+    await bacaSesi(b.token, "admin");
+    const s = await pengaturan();
+    const { awal, akhir } = mingguLalu(sekarang().tgl);
+    if (b.aksi === "status") {
+      const log = await q(db.from("laporan_kirim").select("minggu_awal,email,status,pesan,waktu,pegawai_id").order("waktu", { ascending: false }).limit(15));
+      return { email_siap: !!pengirim(), pengirim: Deno.env.get("GMAIL_USER") || "batanggaringcoffe@gmail.com", awal, akhir, log };
+    }
+    if (b.aksi === "pratinjau") {
+      const p = await q(db.from("pegawai").select("*").eq("id", +b.pegawai_id).maybeSingle());
+      if (!p) gagal("Pegawai tidak ditemukan.");
+      const L = await susunLaporan(p, s, awal, akhir);
+      return { subjek: L.subjek, html: L.html, ke: p.email };
+    }
+    if (b.aksi === "kirim") {
+      if (!pengirim()) gagal("Email pengirim belum disiapkan. Isi dulu sandi aplikasi Gmail di Supabase (lihat petunjuk di halaman ini).");
+      if (b.pegawai_id) {
+        const p = await q(db.from("pegawai").select("*").eq("id", +b.pegawai_id).maybeSingle());
+        if (!p?.email) gagal("Pegawai ini belum punya email.");
+        const h = await kirimLaporan(p, s, awal, akhir);
+        if (!h.ok) gagal("Gagal mengirim: " + h.pesan);
+        return { pesan: `Laporan terkirim ke ${p.email}.` };
+      }
+      const h = await kirimSemua(s, awal, akhir, true);
+      return { pesan: `Laporan terkirim ke ${h.terkirim} pegawai${h.gagal ? `, gagal ${h.gagal}` : ""}.${h.tanpa_email.length ? ` Belum punya email: ${h.tanpa_email.join(", ")}.` : ""}${h.error.length ? " Error: " + h.error.join(" | ") : ""}` };
+    }
+    gagal("Aksi tidak dikenal.");
   },
   async admin_hapus_bulan(b) {
     await bacaSesi(b.token, "admin");

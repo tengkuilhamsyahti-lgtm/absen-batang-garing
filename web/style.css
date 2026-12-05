@@ -376,3 +376,15 @@ label.check.setuju input{margin-top:.2rem}
 .ucapan .btn{width:100%;justify-content:center}
 @keyframes uMuncul{from{opacity:0}}
 @keyframes uNaik{from{transform:translateY(24px) scale(.94);opacity:0}}
+.email-card{border:1.5px solid #86efac;background:#f0fdf4}
+.email-card h2{margin:0 0 .3rem}
+.email-form{display:flex;gap:.5rem;margin-top:.6rem}
+.email-form input{flex:1;min-width:0;margin:0}
+.lap-aksi{display:flex;flex-wrap:wrap;gap:.5rem;margin:.8rem 0}
+.lap-aksi select{flex:1 1 220px;margin:0}
+.lap-log{list-style:none;padding:0;margin:.3rem 0 0;font-size:.85rem}
+.lap-log li{padding:.4rem 0;border-bottom:1px dashed var(--line)}
+.dlg-lap{width:min(640px,92vw);display:flex;flex-direction:column;gap:.6rem}
+.dlg-lap iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:#eef2f0}
+#dlgEdit:has(.dlg-lap){padding:1rem}
+.txt-bad{color:var(--red)}
