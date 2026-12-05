@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -122,7 +122,10 @@ const teksWajah = (r, jenis) => {
 };
 const linkMaps = (la, lo) => 'https://www.google.com/maps?q=' + la + ',' + lo;
 const hariKerja = s => (s.hari_kerja || '1,2,3,4,5').split(',').map(Number);
-const daftarShift = s => ({ Siang: [s.siang_masuk || '10:00', s.siang_pulang || '18:00'], Malam: [s.malam_masuk || '18:00', s.malam_pulang || '00:00'] });
+const daftarShift = s => ({ Siang: [s.siang_masuk || '10:00', s.siang_pulang || '18:00'], Malam: [s.malam_masuk || '18:00', s.malam_pulang || '00:00'], Penuh: [s.siang_masuk || '10:00', s.malam_pulang || '00:00'] });
+const ikonShift = n => n === 'Malam' ? '🌙' : n === 'Penuh' ? '☀️🌙' : '☀️';
+// Shift Penuh (Sabtu pagi–malam) dihitung di kolom Siang dan Malam.
+const hitungShift = (x, sh) => { if (sh === 'Penuh') { x.Siang++; x.Malam++; } else if (x[sh] !== undefined) x[sh]++; };
 
 // ================= HARI INI =================
 async function halHari(tgl) {
@@ -137,7 +140,7 @@ async function halHari(tgl) {
     .sort((a, b) => (!a.r || !a.r.jam_masuk) - (!b.r || !b.r.jam_masuk) || String(a.r && a.r.jam_masuk).localeCompare(String(b.r && b.r.jam_masuk)) || a.p.nama.localeCompare(b.p.nama));
   const j = { hadir: 0, telat: 0, lain: 0, belum: 0, Siang: 0, Malam: 0 };
   for (const { r } of rows) {
-    if (!r) j.belum++; else if (r.status === 'Hadir') { j.hadir++; if (terlambat(r, SH, tol)) j.telat++; if (j[r.shift] !== undefined) j[r.shift]++; } else j.lain++;
+    if (!r) j.belum++; else if (r.status === 'Hadir') { j.hadir++; if (terlambat(r, SH, tol)) j.telat++; hitungShift(j, r.shift); } else j.lain++;
   }
   const antre = d.pegawai.filter(p => p.pending).length;
   const sel = (r, jenis, p) => {
@@ -170,7 +173,7 @@ async function halHari(tgl) {
       <thead><tr><th>Pegawai</th><th>Shift</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Keterangan</th><th></th></tr></thead>
       <tbody>${rows.map(({ p, r }) => `<tr>
         <td><div class="person">${fotoAcuan(p, d.foto) || `<span class="avatar sm">${e(p.nama.slice(0, 1).toUpperCase())}</span>`}<div><strong>${e(p.nama)}</strong></div></div></td>
-        <td>${r && r.shift ? (([a, b]) => `<span class="badge shift-${r.shift === 'Malam' ? 'm' : 's'}">${r.shift === 'Malam' ? '🌙' : '☀️'} ${e(r.shift)}</span><br><small class="muted">${a}–${b}</small>`)(BG.jadwal(r, SH)) : '<span class="muted">–</span>'}</td>
+        <td>${r && r.shift ? (([a, b]) => `<span class="badge shift-${r.shift === 'Malam' ? 'm' : r.shift === 'Penuh' ? 'p' : 's'}">${ikonShift(r.shift)} ${e(r.shift)}</span><br><small class="muted">${a}–${b}</small>`)(BG.jadwal(r, SH)) : '<span class="muted">–</span>'}</td>
         <td>${!r ? '<span class="badge bad">Belum absen</span>' : r.status !== 'Hadir' ? `<span class="badge info">${e(r.status)}</span>` : terlambat(r, SH, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Tepat waktu</span>'}</td>
         <td>${sel(r, 'masuk', p)}</td><td>${sel(r, 'pulang', p)}</td>
         <td class="wrap">${e(r && r.keterangan)}</td>
@@ -237,7 +240,7 @@ function hitungRekap(d) {
       const r = (absen[p.id] || {})[t];
       if (r) {
         if (r.status === 'Hadir') {
-          x.hadir++; if (x[r.shift] !== undefined) x[r.shift]++;
+          x.hadir++; hitungShift(x, r.shift);
           if (terlambat(r, SH, tol)) x.terlambat++;
           if (pulangCepat(r, SH)) x.pulang_cepat++;
           if (!r.jam_pulang && t < d.hari_ini) x.tidak_pulang++;
@@ -320,10 +323,10 @@ function muatSkrip(src) {
 }
 function buatExcel(d) {
   const R = hitungRekap(d), s = R.s, per = BULAN[d.bulan] + ' ' + d.tahun;
-  const info = `Shift Siang ${R.SH.Siang[0]}–${R.SH.Siang[1]}, Shift Malam ${R.SH.Malam[0]}–${R.SH.Malam[1]}, toleransi ${R.tol} menit · Dicetak ${tglIndo(d.hari_ini)} ${d.jam.slice(0, 5)}`;
+  const info = `Shift Siang ${R.SH.Siang[0]}–${R.SH.Siang[1]}, Shift Malam ${R.SH.Malam[0]}–${R.SH.Malam[1]}, *Shift Penuh Sabtu (${R.SH.Penuh[0]}–${R.SH.Penuh[1]}) dihitung di Siang dan Malam, toleransi ${R.tol} menit · Dicetak ${tglIndo(d.hari_ini)} ${d.jam.slice(0, 5)}`;
   const wb = XLSX.utils.book_new();
   // Sheet 1: Rekap
-  const kol = ['No', 'Nama', 'NIP', 'Hari Kerja', 'Hadir', 'Shift Siang', 'Shift Malam', 'Terlambat', 'Pulang Cepat', 'Tidak Absen Pulang', 'Izin', 'Sakit', 'Cuti', 'Dinas Luar', 'Alpa', 'Total Jam Kerja', '% Kehadiran'];
+  const kol = ['No', 'Nama', 'NIP', 'Hari Kerja', 'Hadir', 'Shift Siang*', 'Shift Malam*', 'Terlambat', 'Pulang Cepat', 'Tidak Absen Pulang', 'Izin', 'Sakit', 'Cuti', 'Dinas Luar', 'Alpa', 'Total Jam Kerja', '% Kehadiran'];
   const a1 = [['REKAP ABSENSI PEGAWAI ' + BG.C.NAMA.toUpperCase()], ['Periode: ' + per], [info], [], kol];
   R.pegawai.forEach((p, i) => { const x = R.ringkas[p.id];
     a1.push([i + 1, p.nama + (p.aktif ? '' : ' (nonaktif)'), p.nip || '', x.hari_kerja, x.hadir, x.Siang, x.Malam, x.terlambat, x.pulang_cepat, x.tidak_pulang, x.Izin, x.Sakit, x.Cuti, x['Dinas Luar'], x.alpa, Math.round(x.menit / 60 * 100) / 100, x.persen]); });
@@ -415,6 +418,7 @@ async function halPegawai(editId) {
   const list = d.pegawai.filter(p => !p.pending).sort((a, b) => (b.aktif - a.aktif) || a.nama.localeCompare(b.nama));
   const antre = d.pegawai.filter(p => p.pending);
   const ed = editId ? list.find(p => p.id == editId) : null;
+  const SHP = daftarShift(d.pengaturan || {}).Penuh;
   const tglTampil = iso => iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   shell('pegawai', `<h1 style="margin-bottom:1rem">Data Pegawai</h1>
     <div class="share"><div class="share-ic">${ikon('link')}</div>
@@ -434,6 +438,7 @@ async function halPegawai(editId) {
           <label>No. HP / WA<input name="no_hp" type="tel" value="${e(ed.no_hp)}"></label>
           <label>Kode absen<input value="${e(ed.kode)}" disabled></label>
           <label class="check"><input type="checkbox" name="aktif" ${ed.aktif ? 'checked' : ''}> Pegawai aktif</label>
+          <label class="check"><input type="checkbox" name="sabtu_penuh" ${ed.sabtu_penuh ? 'checked' : ''}> Sabtu masuk penuh (${SHP[0]}–${SHP[1]}, pagi sampai malam)</label>
           <div class="row-between"><button class="btn primary">Simpan</button><a class="btn" href="#pegawai">Batal</a></div>
           <button type="button" class="btn danger small" data-a="hapus" data-id="${ed.id}" data-nama="${e(ed.nama)}" style="margin-top:.5rem">Hapus pegawai &amp; semua datanya</button>
         </form>` : `<h2>Tambah Pegawai</h2>
@@ -451,7 +456,7 @@ async function halPegawai(editId) {
             : '<span class="badge" title="Selfie absen berikutnya akan menjadi acuan wajah">Belum ada</span>'}</td>
           <td>${p.device_at ? `<div class="hp"><span>${e(p.device_info || 'Terdaftar')}</span><small>sejak ${tglTampil(p.device_at)}</small></div>
             <button class="btn small danger" data-a="reset_hp" data-id="${p.id}" data-nama="${e(p.nama)}">Reset HP</button>` : '<span class="badge">Belum login</span>'}</td>
-          <td>${p.aktif ? '<span class="badge ok">Aktif</span>' : '<span class="badge">Nonaktif</span>'}</td>
+          <td>${p.aktif ? '<span class="badge ok">Aktif</span>' : '<span class="badge">Nonaktif</span>'}${p.sabtu_penuh ? '<br><span class="badge shift-p" title="Setiap Sabtu masuk pagi sampai malam">☀️🌙 Sabtu penuh</span>' : ''}</td>
           <td><a class="btn small" href="#pegawai/${p.id}">Ubah</a></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Belum ada pegawai.</td></tr>'}
         </tbody></table></div></div>
     </div>`);
@@ -472,7 +477,7 @@ async function halPegawai(editId) {
   });
   document.getElementById('fPeg').onsubmit = async ev => {
     ev.preventDefault();
-    const f = Object.fromEntries(new FormData(ev.target)); f.aktif = !!f.aktif; f.id = +f.id || 0;
+    const f = Object.fromEntries(new FormData(ev.target)); f.aktif = !!f.aktif; f.sabtu_penuh = !!f.sabtu_penuh; f.id = +f.id || 0;
     try { const x = await A('admin_pegawai', f); toast(x.pesan, 'ok', 12000); if (f.aksi === 'ubah') location.hash = '#pegawai'; else halPegawai(); }
     catch (err) { toast(err.message, 'err'); }
   };

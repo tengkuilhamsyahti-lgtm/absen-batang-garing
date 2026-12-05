@@ -52,7 +52,15 @@ async function pengaturan(): Promise<Record<string, string>> {
 const daftarShift = (s: Record<string, string>) => ({
   Siang: [s.siang_masuk || "10:00", s.siang_pulang || "18:00"],
   Malam: [s.malam_masuk || "18:00", s.malam_pulang || "00:00"],
+  Penuh: [s.siang_masuk || "10:00", s.malam_pulang || "00:00"],
 });
+// Shift yang boleh dipilih pegawai: pegawai "Sabtu penuh" hanya mendapat shift Penuh (pagi sampai malam) setiap hari Sabtu.
+const hariDari = (tgl: string) => new Date(tgl + "T00:00:00Z").getUTCDay();
+function shiftPegawai(s: Record<string, string>, p: any, tgl: string): Record<string, string[]> {
+  const sh = daftarShift(s) as Record<string, string[]>;
+  if (p.sabtu_penuh && hariDari(tgl) === 6) return { Penuh: sh.Penuh };
+  return { Siang: sh.Siang, Malam: sh.Malam };
+}
 
 function dariHp(ua: string, sentuh: boolean) {
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
@@ -166,7 +174,7 @@ async function absenAktif(pid: number, s: Record<string, string>) {
   if (hariIni) return { absen: hariIni, hariIni };
   if (n.jam.slice(0, 5) < (s.siang_masuk || "10:00")) {
     const k = await q(db.from("absensi").select("*").eq("pegawai_id", pid).eq("tanggal", kemarin(n.tgl)).maybeSingle());
-    if (k && k.status === "Hadir" && !k.jam_pulang && k.shift === "Malam") return { absen: k, hariIni: null };
+    if (k && k.status === "Hadir" && !k.jam_pulang && (k.shift === "Malam" || k.shift === "Penuh")) return { absen: k, hariIni: null };
   }
   return { absen: null, hariIni: null };
 }
@@ -237,7 +245,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     return {
       serverMs: Date.now(), tz: TZ, hari_ini: n.tgl,
       pegawai: { nama: p.nama }, absen, ada_hari_ini: !!hariIni, riwayat,
-      shift: daftarShift(s), toleransi: +(s.toleransi_menit || 0),
+      shift: shiftPegawai(s, p, n.tgl), toleransi: +(s.toleransi_menit || 0),
       lokasi: s.lokasi_lat && s.lokasi_lng ? { nama: s.lokasi_nama, lat: +s.lokasi_lat, lng: +s.lokasi_lng, radius: +s.lokasi_radius } : null,
       wajib_lokasi: s.wajib_lokasi === "1", wajib_foto: s.wajib_foto === "1", nama_tempat: s.lokasi_nama || s.nama_instansi,
       wajah_cek: cekWajahAktif(s),
@@ -290,8 +298,8 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     }
     const ket = teks(b.keterangan);
     if (aksi === "masuk") {
-      const sh = daftarShift(s) as Record<string, string[]>;
-      if (!sh[b.shift]) gagal("Pilih shift terlebih dahulu.");
+      const sh = shiftPegawai(s, p, n.tgl);
+      if (!sh[b.shift]) gagal("Pilih shift terlebih dahulu. Muat ulang halaman bila pilihan shift berubah.");
       await q(db.from("absensi").insert({
         pegawai_id: p.id, tanggal: n.tgl, status: "Hadir", jam_masuk: n.jam, keterangan: ket, ip_masuk: c.ip, foto_masuk: foto,
         lat_masuk: lat, lng_masuk: lng, akurasi_masuk: akurasi, jarak_masuk: jarak, gps_flag_masuk: flag,
@@ -365,7 +373,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       akhir = new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
     }
     const [pegawai, absensi, s] = await Promise.all([
-      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at").order("nama")),
+      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at,sabtu_penuh").order("nama")),
       q(db.from("absensi").select("*").gte("tanggal", awal).lte("tanggal", akhir).order("tanggal")),
       pengaturan(),
     ]);
@@ -403,7 +411,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       case "kode_baru": { const k = await kodeBaru(); await q(db.from("pegawai").update({ kode: k }).eq("id", id)); return { pesan: `Kode absen baru: ${k}. Kode lama tidak bisa dipakai lagi.` }; }
       case "ubah":
         if (!nama) gagal("Nama wajib diisi.");
-        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, aktif: !!b.aktif }).eq("id", id));
+        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, aktif: !!b.aktif, sabtu_penuh: !!b.sabtu_penuh }).eq("id", id));
         if (!b.aktif) await q(db.from("sesi").delete().eq("peran", "pegawai").eq("ref_id", id));
         return { pesan: `Data ${nama} disimpan.` };
       case "hapus": {

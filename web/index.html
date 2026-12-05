@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -226,6 +226,7 @@ function renderHome(flash, tipe = 'ok') {
   let hadir = 0, telat = 0;
   for (const r of D.riwayat) if (r.status === 'Hadir') { hadir++; if (terlambat(r, D.shift, tol)) telat++; }
   const shiftInfo = a && a.shift ? (([x, y]) => `Shift ${e(a.shift)} · ${x} – ${y}`)(BG.jadwal(a, D.shift))
+    : D.shift.Penuh ? `Sabtu shift penuh · ${D.shift.Penuh[0]} – ${D.shift.Penuh[1]}`
     : `Siang ${D.shift.Siang[0]}–${D.shift.Siang[1]} · Malam ${D.shift.Malam[0]}–${D.shift.Malam[1]}`;
   const saran = shiftSaran();
   root.innerHTML = `
@@ -250,9 +251,9 @@ function renderHome(flash, tipe = 'ok') {
         <div class="today-item"><span class="lbl">Pulang</span><strong>${jamPendek(a && a.jam_pulang)}</strong>
           ${a && a.jam_pulang ? `<span class="badge">${fmtDurasi(durasi(a))}</span>` : ''}</div>
       </div>
-      ${aksi === 'masuk' ? `<div class="shift-pick" role="radiogroup" aria-label="Pilih shift">
+      ${aksi === 'masuk' ? `<div class="shift-pick${Object.keys(D.shift).length === 1 ? ' satu' : ''}" role="radiogroup" aria-label="Pilih shift">
         ${Object.entries(D.shift).map(([n, [m, p]]) => `<label class="sp"><input type="radio" name="pilih_shift" value="${n}" ${n === saran ? 'checked' : ''}>
-          <span><b>${n === 'Siang' ? '☀️' : '🌙'} Shift ${n}</b><small>${m} – ${p}</small></span></label>`).join('')}
+          <span><b>${n === 'Malam' ? '🌙' : n === 'Penuh' ? '☀️🌙' : '☀️'} Shift ${n}${n === 'Penuh' ? ' (Sabtu)' : ''}</b><small>${m} – ${p}</small></span></label>`).join('')}
       </div>` : ''}
       ${aksi ? `
         <button type="button" class="cta ${aksi}" id="btnAbsen">${ikon('cam')}<span>Absen ${aksi === 'masuk' ? 'Masuk' : 'Pulang'}</span></button>
@@ -275,7 +276,7 @@ function renderHome(flash, tipe = 'ok') {
         ${D.riwayat.map(r => `<li>
           <div class="h-date"><strong>${+r.tanggal.slice(8)}</strong><span>${HARI[tglObj(r.tanggal).getUTCDay()].slice(0, 3)}</span></div>
           <div class="h-body">${r.status === 'Hadir'
-            ? `<span>${r.shift ? (r.shift === 'Malam' ? '🌙 ' : '☀️ ') : ''}${jamPendek(r.jam_masuk)} → ${jamPendek(r.jam_pulang)}</span>${terlambat(r, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Hadir</span>'}`
+            ? `<span>${r.shift ? (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Penuh' ? '☀️🌙 ' : '☀️ ') : ''}${jamPendek(r.jam_masuk)} → ${jamPendek(r.jam_pulang)}</span>${terlambat(r, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Hadir</span>'}`
             : `<span>${e(r.keterangan || '-')}</span><span class="badge info">${e(r.status)}</span>`}</div></li>`).join('') || '<li class="empty">Belum ada absen bulan ini.</li>'}
       </ul>
     </section>

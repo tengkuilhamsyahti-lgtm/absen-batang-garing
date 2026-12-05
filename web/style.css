@@ -362,3 +362,5 @@ label.check.setuju input{margin-top:.2rem}
 @media (max-width:1440px) and (min-width:721px){
   .mode-admin .two-col>.card:first-child form>:not(label),.mode-admin .two-col>.card:first-child form>label.check{grid-column:1/-1;justify-self:start}
 }
+.shift-pick.satu{grid-template-columns:1fr}
+.badge.shift-p{background:#ffedd5;color:#9a3412;margin-top:.25rem}
