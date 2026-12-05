@@ -364,3 +364,15 @@ label.check.setuju input{margin-top:.2rem}
 }
 .shift-pick.satu{grid-template-columns:1fr}
 .badge.shift-p{background:#ffedd5;color:#9a3412;margin-top:.25rem}
+/* Ucapan setelah absen */
+.ucapan{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:1.2rem;background:rgba(6,30,20,.55);backdrop-filter:blur(3px);animation:uMuncul .25s ease}
+.ucapan.hilang{opacity:0;transition:opacity .25s}
+.ucapan-kartu{background:#fff;border-radius:24px;padding:1.6rem 1.4rem 1.3rem;max-width:360px;width:100%;text-align:center;box-shadow:0 24px 60px -20px rgba(0,0,0,.45);animation:uNaik .35s cubic-bezier(.2,1.3,.4,1)}
+.ucapan-ikon{font-size:3.2rem;line-height:1;width:84px;height:84px;margin:0 auto .8rem;display:grid;place-items:center;border-radius:50%;background:var(--brand-soft)}
+.ucapan.pulang .ucapan-ikon{background:#fef3c7}
+.ucapan h2{font-size:1.35rem;font-weight:800;margin:0 0 .45rem;letter-spacing:-.02em}
+.ucapan p{margin:0 0 1rem;color:#475569;font-size:.95rem}
+.ucapan .ucapan-warn{background:#fff7ed;color:#9a3412;border-radius:12px;padding:.6rem .75rem;font-size:.85rem}
+.ucapan .btn{width:100%;justify-content:center}
+@keyframes uMuncul{from{opacity:0}}
+@keyframes uNaik{from{transform:translateY(24px) scale(.94);opacity:0}}

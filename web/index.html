@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -329,6 +329,32 @@ async function muatUlang(pesan, tipe) {
   renderHome(pesan, tipe);
 }
 
+// ---------- Ucapan setelah absen ----------
+function ucapan(aksi, r) {
+  const nm = String((D && D.pegawai && D.pegawai.nama) || '').trim().split(/\s+/)[0] || '';
+  const nama = nm ? nm.charAt(0).toUpperCase() + nm.slice(1) : '';
+  const jam = (/pukul (\d{2}:\d{2})/.exec(r.pesan || '') || [])[1] || jamStr().slice(0, 5);
+  const a = D && D.absen;
+  const masuk = aksi === 'masuk';
+  const judul = masuk ? `Selamat bekerja${nama ? ', ' + nama : ''}!` : `Terima kasih${nama ? ', ' + nama : ''}!`;
+  const sub = masuk
+    ? `Absen masuk${a && a.shift ? ' shift ' + a.shift : ''} tercatat pukul ${jam}. Semangat, semoga harimu lancar dan menyenangkan.`
+    : `Absen pulang tercatat pukul ${jam}${a && a.jam_pulang ? ' · ' + fmtDurasi(durasi(a)) + ' kerja hari ini' : ''}. Terima kasih atas kerja kerasnya, hati-hati di jalan dan selamat beristirahat.`;
+  document.querySelectorAll('.ucapan').forEach(x => x.remove());
+  const d = document.createElement('div');
+  d.className = 'ucapan ' + (masuk ? 'masuk' : 'pulang');
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-live', 'polite');
+  d.innerHTML = `<div class="ucapan-kartu"><div class="ucapan-ikon">${masuk ? '💪' : '🙏'}</div>
+    <h2>${e(judul)}</h2><p>${e(sub)}</p>
+    ${r.peringatan ? `<p class="ucapan-warn">${e(String(r.pesan || '').replace(/^.*?(Selamat bekerja!|hati-hati di jalan!)\s*/, ''))}</p>` : ''}
+    <button type="button" class="btn primary">Oke</button></div>`;
+  const tutupU = () => { d.classList.add('hilang'); setTimeout(() => d.remove(), 250); };
+  d.addEventListener('click', ev => { if (ev.target === d || ev.target.tagName === 'BUTTON') tutupU(); });
+  document.body.appendChild(d);
+  if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {}
+  setTimeout(() => d.isConnected && tutupU(), 9000);
+}
+
 // ---------- Lokasi ----------
 function jarak(a, b, c, d) {
   const R = 6371000, r = x => x * Math.PI / 180;
@@ -503,7 +529,7 @@ function pasangKamera(aksi) {
         touch: sentuh, blok: FOTO.blok, gps_flag: FOTO.gps_flag, keterangan: $('fKet').value,
         wajah: FOTO.wajah || null, wajah_info: FOTO.wajah_info || '',
       });
-      tutup(); await muatUlang(r.pesan, r.peringatan ? 'warn' : 'ok');
+      tutup(); await muatUlang(r.peringatan ? r.pesan : '', r.peringatan ? 'warn' : 'ok'); ucapan(aksi, r);
     } catch (err) {
       if (err.sesi) { tutup(); keluarSesi(); return tampilLogin(); }
       tutup(); await muatUlang(err.message, 'err');
