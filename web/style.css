@@ -388,3 +388,7 @@ label.check.setuju input{margin-top:.2rem}
 .dlg-lap iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:#eef2f0}
 #dlgEdit:has(.dlg-lap){padding:1rem}
 .txt-bad{color:var(--red)}
+.ucapan.telat .ucapan-ikon{background:#fee2e2;animation:goyang .6s ease 2}
+.ucapan.telat h2{color:#b91c1c;text-transform:uppercase}
+.ucapan .ucapan-telat-info{background:#fef2f2;color:#991b1b;border-radius:12px;padding:.5rem .7rem;font-weight:700;font-size:.88rem}
+@keyframes goyang{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}

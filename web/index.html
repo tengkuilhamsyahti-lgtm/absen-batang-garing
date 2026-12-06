@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -351,6 +351,32 @@ function ucapan(aksi, r) {
   const jam = (/pukul (\d{2}:\d{2})/.exec(r.pesan || '') || [])[1] || jamStr().slice(0, 5);
   const a = D && D.absen;
   const masuk = aksi === 'masuk';
+  const telat = masuk && a && a.jam_masuk && terlambat(a, D.shift, D.toleransi);
+  const SEMANGAT = [
+    'Gak apa-apa, yang penting sekarang sudah datang. Besok coba berangkat 15 menit lebih awal ya! 💪',
+    'Hari ini kerja yang semangat, tebus telatnya dengan kerja terbaikmu! 🔥',
+    'Pasang alarm lebih awal ya. Kamu pasti bisa datang tepat waktu besok! ⏰',
+    'Tarik napas, senyum, dan tunjukkan kerja terbaikmu hari ini! 😊',
+    'Telat sekali bukan masalah besar, asal besok lebih baik. Semangat! 🚀',
+  ];
+  if (telat) {
+    const mnt = BG.selisih(BG.jadwal(a, D.shift)[0], a.jam_masuk);
+    document.querySelectorAll('.ucapan').forEach(x => x.remove());
+    const d = document.createElement('div');
+    d.className = 'ucapan telat'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-live', 'polite');
+    d.innerHTML = `<div class="ucapan-kartu"><div class="ucapan-ikon">⏰</div>
+      <h2>KAMU TERLAMBAT LAGI LO HARI INI${nama ? ', ' + e(nama.toUpperCase()) : ''}!</h2>
+      <p class="ucapan-telat-info">Absen masuk pukul ${e(jam)}${a.shift ? ' · shift ' + e(a.shift) : ''} · terlambat ${mnt} menit</p>
+      <p>${e(SEMANGAT[Math.floor(Math.random() * SEMANGAT.length)])}</p>
+      ${r.peringatan ? `<p class="ucapan-warn">${e(String(r.pesan || '').replace(/^.*?(Selamat bekerja!|hati-hati di jalan!)\s*/, ''))}</p>` : ''}
+      <button type="button" class="btn primary">Siap, semangat!</button></div>`;
+    const tutupT = () => { d.classList.add('hilang'); setTimeout(() => d.remove(), 250); };
+    d.addEventListener('click', ev => { if (ev.target === d || ev.target.tagName === 'BUTTON') tutupT(); });
+    document.body.appendChild(d);
+    if (navigator.vibrate) try { navigator.vibrate([80, 60, 80]); } catch (x) {}
+    setTimeout(() => d.isConnected && tutupT(), 12000);
+    return;
+  }
   const judul = masuk ? `Selamat bekerja${nama ? ', ' + nama : ''}!` : `Terima kasih${nama ? ', ' + nama : ''}!`;
   const sub = masuk
     ? `Absen masuk${a && a.shift ? ' shift ' + a.shift : ''} tercatat pukul ${jam}. Semangat, semoga harimu lancar dan menyenangkan.`
