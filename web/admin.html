@@ -174,10 +174,10 @@ async function halHari(tgl) {
       <tbody>${rows.map(({ p, r }) => `<tr>
         <td><div class="person">${fotoAcuan(p, d.foto) || `<span class="avatar sm">${e(p.nama.slice(0, 1).toUpperCase())}</span>`}<div><strong>${e(p.nama)}</strong></div></div></td>
         <td>${r && r.shift ? (([a, b]) => `<span class="badge shift-${r.shift === 'Malam' ? 'm' : r.shift === 'Penuh' ? 'p' : 's'}">${ikonShift(r.shift)} ${e(r.shift)}</span><br><small class="muted">${a}–${b}</small>`)(BG.jadwal(r, SH)) : '<span class="muted">–</span>'}</td>
-        <td>${!r ? '<span class="badge bad">Belum absen</span>' : r.status !== 'Hadir' ? `<span class="badge info">${e(r.status)}</span>` : terlambat(r, SH, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Tepat waktu</span>'}</td>
+        <td>${!r ? '<span class="badge bad">Belum absen</span>' : r.status !== 'Hadir' ? `<span class="badge info">${e(r.status)}</span>` : terlambat(r, SH, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Tepat waktu</span>'}${tandaAdmin(r)}</td>
         <td>${sel(r, 'masuk', p)}</td><td>${sel(r, 'pulang', p)}</td>
         <td class="wrap">${e(r && r.keterangan)}</td>
-        <td><button class="btn small" data-edit="${p.id}">Ubah</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada pegawai. Tambahkan di menu <a href="#pegawai">Pegawai</a>.</td></tr>'}
+        <td><button class="btn small" data-edit="${p.id}">${r ? 'Ubah jam' : 'Isi absen'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada pegawai. Tambahkan di menu <a href="#pegawai">Pegawai</a>.</td></tr>'}
       </tbody></table></div></div>`);
   document.getElementById('pilihTgl').onchange = ev => ev.target.value && halHari(ev.target.value);
   document.getElementById('btnSalin').onclick = async function () { try { await navigator.clipboard.writeText(linkPegawai()); this.textContent = 'Tersalin ✓'; } catch (x) {} };
@@ -188,18 +188,29 @@ async function halHari(tgl) {
   });
 }
 
+// Tanda data absen yang diisi / diubah admin
+function teksAdmin(r) {
+  if (!r || !r.diubah_admin_at) return '';
+  const a = r.data_asli;
+  const kapan = new Date(r.diubah_admin_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const asli = a ? `Asli dari pegawai: ${a.status}${a.jam_masuk ? ' masuk ' + jamPendek(a.jam_masuk) : ''}${a.jam_pulang ? ' pulang ' + jamPendek(a.jam_pulang) : a.status === 'Hadir' ? ' (belum absen pulang)' : ''}` : 'Diisi admin (pegawai tidak absen sendiri)';
+  return `${a ? 'Diubah' : 'Diisi'} admin ${r.diubah_admin_oleh || ''} · ${kapan}. ${asli}`;
+}
+const tandaAdmin = r => r && r.diubah_admin_at ? `<br><span class="flag" title="${e(teksAdmin(r))}">✎ ${r.data_asli ? 'Diubah' : 'Diisi'} admin</span>` : '';
+
 // ================= UBAH ABSEN (dialog) =================
 function editAbsen(p, tgl, r, SH, selesai) {
   const dlg = document.getElementById('dlgEdit');
   r = r || {};
   dlg.innerHTML = `<form id="fEdit" style="min-width:min(360px,84vw)">
-    <h2 style="margin-bottom:.3rem">Ubah Absensi</h2>
+    <h2 style="margin-bottom:.3rem">${r.status ? 'Ubah Jam Absen' : 'Isi Absen'}</h2>
     <p style="margin:0 0 1rem"><strong>${e(p.nama)}</strong><br><span class="muted">${e(tglIndo(tgl))}</span></p>
+    ${r.diubah_admin_at ? `<p class="muted small" style="margin:-.5rem 0 1rem">✎ ${e(teksAdmin(r))}</p>` : ''}
     <label>Status<select name="status">${STATUS.map(s => `<option ${(r.status || 'Hadir') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <label>Shift<select name="shift">${Object.entries(SH).map(([n, [a, b]]) => `<option value="${n}" ${(r.shift || 'Siang') === n ? 'selected' : ''}>Shift ${n} (${a}–${b})</option>`).join('')}</select></label>
     <div class="grid2"><label>Jam masuk<input type="time" name="jam_masuk" value="${e(String(r.jam_masuk || '').slice(0, 5))}"></label>
       <label>Jam pulang<input type="time" name="jam_pulang" value="${e(String(r.jam_pulang || '').slice(0, 5))}"></label></div>
-    <p class="muted small">Shift dan jam hanya dipakai untuk status Hadir.</p>
+    <p class="muted small">Shift dan jam hanya dipakai untuk status Hadir. Perubahan akan ditandai "diubah admin" dan jam asli pegawai tetap tersimpan.</p>
     <label>Keterangan<input name="keterangan" maxlength="200" value="${e(r.keterangan)}"></label>
     <div class="row-between" style="margin:0"><button class="btn primary">Simpan</button>
       ${r.status ? '<button type="button" class="btn danger small" id="btnHapusAbsen">Hapus data hari ini</button>' : ''}
@@ -288,7 +299,7 @@ async function halRekap(bulan, tahun) {
         ${R.tanggal.map(t => `<th class="${R.isHK(t) ? '' : 'libur'}" title="${e(tglIndo(t))}">${+t.slice(8)}</th>`).join('')}</tr></thead>
         <tbody>${R.pegawai.map(p => `<tr><td class="sticky">${e(p.nama)}</td>${R.tanggal.map(t => {
           const r = (R.absen[p.id] || {})[t], k = R.kode(r, t, p);
-          const ttl = r ? r.status + (r.jam_masuk ? ' ' + jamPendek(r.jam_masuk) + '–' + jamPendek(r.jam_pulang) : '') + (r.keterangan ? ' · ' + r.keterangan : '') : tglIndo(t);
+          const ttl = r ? r.status + (r.jam_masuk ? ' ' + jamPendek(r.jam_masuk) + '–' + jamPendek(r.jam_pulang) : '') + (r.keterangan ? ' · ' + r.keterangan : '') + (r.diubah_admin_at ? ' · ✎ ' + teksAdmin(r) : '') : tglIndo(t);
           return `<td class="k-${k} ${R.isHK(t) ? '' : 'libur'}" title="${e(ttl)}"><button data-p="${p.id}" data-t="${t}">${k || '&nbsp;'}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>
     <div class="card danger-zone">
       <h2>${ikon('trash')} Hapus Rekap ${per}</h2>
@@ -351,7 +362,7 @@ function buatExcel(d) {
   XLSX.utils.book_append_sheet(wb, ws2, 'Kehadiran Harian');
   // Sheet 3: Detail
   const nama = Object.fromEntries(d.pegawai.map(p => [p.id, p.nama]));
-  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Jam Pulang', 'Durasi (jam)', 'Terlambat', 'Jarak Masuk (m)', 'Jarak Pulang (m)', 'Lokasi Masuk', 'Lokasi Pulang', 'Peringatan GPS', 'Cek Wajah', 'Foto Masuk', 'Foto Pulang', 'Keterangan']];
+  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Jam Pulang', 'Durasi (jam)', 'Terlambat', 'Jarak Masuk (m)', 'Jarak Pulang (m)', 'Lokasi Masuk', 'Lokasi Pulang', 'Peringatan GPS', 'Cek Wajah', 'Foto Masuk', 'Foto Pulang', 'Keterangan', 'Diubah Admin']];
   for (const r of d.absensi) {
     const [jm, jp] = r.shift ? BG.jadwal(r, R.SH) : ['', ''];
     a3.push([r.tanggal, HARI[tglObj(r.tanggal).getUTCDay()], nama[r.pegawai_id] || '-', r.status, r.shift || '', r.shift ? jm + '–' + jp : '',
@@ -360,10 +371,10 @@ function buatExcel(d) {
       r.lat_masuk !== null && r.lat_masuk !== undefined ? linkMaps(r.lat_masuk, r.lng_masuk) : '', r.lat_pulang !== null && r.lat_pulang !== undefined ? linkMaps(r.lat_pulang, r.lng_pulang) : '',
       [r.gps_flag_masuk, r.gps_flag_pulang].filter(Boolean).join(' | '),
       [['Masuk', teksWajah(r, 'masuk')], ['Pulang', teksWajah(r, 'pulang')]].filter(x => x[1]).map(x => x[0] + ': ' + x[1]).join(' | '),
-      r.foto_masuk ? namaFoto(r, 'masuk', nama) : '', r.foto_pulang ? namaFoto(r, 'pulang', nama) : '', r.keterangan || '']);
+      r.foto_masuk ? namaFoto(r, 'masuk', nama) : '', r.foto_pulang ? namaFoto(r, 'pulang', nama) : '', r.keterangan || '', teksAdmin(r)]);
   }
   const ws3 = XLSX.utils.aoa_to_sheet(a3);
-  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 9, 10, 10, 30, 30, 22, 30, 34, 34, 30].map(w => ({ wch: w }));
+  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 9, 10, 10, 30, 30, 22, 30, 34, 34, 30, 40].map(w => ({ wch: w }));
   XLSX.utils.book_append_sheet(wb, ws3, 'Detail Absensi');
   return wb;
 }
