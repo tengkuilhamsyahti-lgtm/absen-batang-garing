@@ -587,7 +587,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     gagal("Aksi tidak dikenal.");
   },
   async admin_absen(b) {
-    await bacaSesi(b.token, "admin");
+    const adminId = await bacaSesi(b.token, "admin");
     const pid = +b.pegawai_id, tgl = String(b.tanggal ?? "");
     if (!pid || !/^\d{4}-\d{2}-\d{2}$/.test(tgl)) gagal("Data tidak lengkap.");
     if (b.hapus) {
@@ -605,11 +605,19 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const masuk = hadir ? norm(b.jam_masuk) : null, pulang = hadir ? norm(b.jam_pulang) : null;
     if (hadir && !masuk) gagal("Jam masuk wajib diisi untuk status Hadir.");
     const shift = hadir && sh[b.shift] ? b.shift : null;
+    // Catat bahwa data diisi / diubah admin. data_asli menyimpan isian pegawai sebelum perubahan admin yang pertama
+    // (null bila baris ini dibuat admin sendiri), supaya rekap & bonus tepat waktu tetap bisa ditelusuri.
+    const lama = await q(db.from("absensi").select("status,shift,jam_masuk,jam_pulang,jadwal_masuk,jadwal_pulang,data_asli,diubah_admin_at").eq("pegawai_id", pid).eq("tanggal", tgl).maybeSingle());
+    const admin = await q(db.from("admin_akun").select("username").eq("id", adminId).maybeSingle());
+    const asli = lama ? (lama.diubah_admin_at ? lama.data_asli : { status: lama.status, shift: lama.shift, jam_masuk: lama.jam_masuk, jam_pulang: lama.jam_pulang }) : null;
+    // Shift tidak berubah: pertahankan jadwal yang berlaku saat pegawai absen.
+    const tetap = lama && lama.shift === shift && lama.jadwal_masuk;
     await q(db.from("absensi").upsert({
       pegawai_id: pid, tanggal: tgl, status, jam_masuk: masuk, jam_pulang: pulang, keterangan: teks(b.keterangan), shift,
-      jadwal_masuk: shift ? sh[shift][0] : null, jadwal_pulang: shift ? sh[shift][1] : null,
+      jadwal_masuk: shift ? (tetap ? lama.jadwal_masuk : sh[shift][0]) : null, jadwal_pulang: shift ? (tetap ? lama.jadwal_pulang : sh[shift][1]) : null,
+      diubah_admin_at: new Date().toISOString(), diubah_admin_oleh: admin?.username ?? "admin", data_asli: asli,
     }, { onConflict: "pegawai_id,tanggal" }));
-    return { pesan: "Data absen disimpan." };
+    return { pesan: lama ? "Jam absen diubah dan ditandai \"diubah admin\"." : "Absen diisi admin dan ditandai \"diisi admin\"." };
   },
   async admin_pengaturan(b) {
     await bacaSesi(b.token, "admin");
