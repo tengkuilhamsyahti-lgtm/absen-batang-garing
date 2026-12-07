@@ -98,16 +98,14 @@ async function pegawaiDariSesi(b: any, ua = "") {
   return p;
 }
 
-// 1 akun = 1 HP, 1 HP = 1 akun
+// Pegawai boleh absen dari HP / perangkat dan browser mana saja (kunci 1 akun = 1 HP dihapus 7 Des 2026,
+// karena data browser sering hilang saat berganti hari sehingga pegawai gagal absen).
+// Perangkat terakhir yang dipakai hanya dicatat sebagai info untuk admin, tidak pernah menolak.
 async function cekPerangkat(p: any, device: unknown, ua = ""): Promise<string | null> {
-  if (typeof device !== "string" || !/^[a-f0-9]{48}$/.test(device)) return "Perangkat tidak dikenali. Muat ulang halaman.";
-  const h = await sha256(device);
-  if (p.device_hash && p.device_hash !== h) {
-    return `Akun ${p.nama} sudah terdaftar di HP lain. Absen hanya bisa dari HP sendiri. Jika ganti HP, minta admin menekan "Reset HP".`;
+  const h = typeof device === "string" && /^[a-f0-9]{48}$/.test(device) ? await sha256(device) : null;
+  if (h && p.device_hash !== h) {
+    await q(db.from("pegawai").update({ device_hash: h, device_info: namaPerangkat(ua), device_at: new Date().toISOString() }).eq("id", p.id));
   }
-  const lain = await q(db.from("pegawai").select("nama").eq("device_hash", h).neq("id", p.id).maybeSingle());
-  if (lain) return `HP ini sudah terdaftar untuk akun ${lain.nama}. Setiap pegawai wajib absen dari HP masing-masing.`;
-  if (!p.device_hash) await q(db.from("pegawai").update({ device_hash: h, device_info: namaPerangkat(ua), device_at: new Date().toISOString() }).eq("id", p.id));
   return null;
 }
 
@@ -301,12 +299,23 @@ async function cutiTerpakai(pid: number, ym: string) {
   return count ?? 0;
 }
 
+// Sampai jam berapa absen pulang dini hari masih dicatat ke shift malam kemarin:
+// jam pulang malam + 6 jam (00:00 -> 06:00), tetapi tidak melewati 1 jam sebelum jam masuk Siang.
+// Dulu batasnya jam masuk Siang (10:00), sehingga pegawai yang lupa absen pulang malam dan datang
+// lebih awal untuk shift Siang tidak bisa absen masuk.
+function batasPulangMalam(s: Record<string, string>) {
+  const siang = menit(s.siang_masuk || "10:00"), mp = menit(s.malam_pulang || "00:00");
+  let b = Math.min(siang - 60, (mp < siang ? mp : 0) + 360);
+  if (b < 60) b = Math.max(60, siang - 30);
+  return String(Math.floor(b / 60)).padStart(2, "0") + ":" + String(b % 60).padStart(2, "0");
+}
+
 // Absen hari ini (termasuk shift malam yang belum absen pulang dari kemarin)
 async function absenAktif(pid: number, s: Record<string, string>) {
   const n = sekarang();
   const hariIni = await q(db.from("absensi").select("*").eq("pegawai_id", pid).eq("tanggal", n.tgl).maybeSingle());
   if (hariIni) return { absen: hariIni, hariIni };
-  if (n.jam.slice(0, 5) < (s.siang_masuk || "10:00")) {
+  if (n.jam.slice(0, 5) < batasPulangMalam(s)) {
     const k = await q(db.from("absensi").select("*").eq("pegawai_id", pid).eq("tanggal", kemarin(n.tgl)).maybeSingle());
     if (k && k.status === "Hadir" && !k.jam_pulang && (k.shift === "Malam" || k.shift === "Penuh")) return { absen: k, hariIni: null };
   }
@@ -330,11 +339,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     if (!/^(\+62|62|0)8\d{7,12}$/.test(hp)) gagal("Nomor HP/WhatsApp tidak valid. Contoh: 081234567890");
     const email = b.email === undefined ? null : cekEmail(b.email);
     if (b.email !== undefined && !email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
-    if (s.hanya_hp === "1" && !dariHp(c.ua, !!b.touch)) gagal("Pendaftaran harus dilakukan dari HP yang akan dipakai untuk absen.");
-    if (typeof b.device !== "string" || !/^[a-f0-9]{48}$/.test(b.device)) gagal("Perangkat tidak dikenali. Muat ulang halaman.");
-    const h = await sha256(b.device);
-    const dipakai = await q(db.from("pegawai").select("nama").eq("device_hash", h).maybeSingle());
-    if (dipakai) gagal(`HP ini sudah terdaftar untuk akun ${dipakai.nama}. Setiap pegawai mendaftar dari HP masing-masing.`);
+    const h = typeof b.device === "string" && /^[a-f0-9]{48}$/.test(b.device) ? await sha256(b.device) : null;
     const wajah = vektorWajah(b.wajah);
     if (cekWajahAktif(s)) {
       if (!b.setuju_wajah) gagal("Centang persetujuan penyimpanan foto wajah.");
@@ -343,7 +348,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const otomatis = s.daftar_otomatis === "1";
     const kode = await kodeBaru();
     const p = await q(db.from("pegawai").insert({
-      nama, no_hp: hp, email, kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: namaPerangkat(c.ua), device_at: new Date().toISOString(),
+      nama, no_hp: hp, email, kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: h ? namaPerangkat(c.ua) : null, device_at: h ? new Date().toISOString() : null,
       wajah, wajah_at: wajah ? new Date().toISOString() : null,
     }).select().single());
     if (wajah) {
@@ -413,9 +418,9 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const aksi = b.aksi;
     const boleh = (aksi === "masuk" && !absen) || (aksi === "pulang" && absen && absen.status === "Hadir" && !absen.jam_pulang);
     if (!boleh) gagal("Absen tidak dapat diproses. Muat ulang halaman.");
-    if (s.hanya_hp === "1" && !dariHp(c.ua, !!b.touch)) gagal("Absen hanya bisa dilakukan dari HP masing-masing, bukan dari laptop/PC.");
-    if (teks(b.blok)) gagal("Absen ditolak: terdeteksi " + teks(b.blok, 160) + ". Matikan mode pengembang / aplikasi lokasi palsu, lalu buka ulang di browser HP biasa.");
-    const flag = teks(b.gps_flag) || null;
+    // Perangkat / browser apa pun diterima. Temuan perangkat tak biasa hanya ditandai untuk admin.
+    const flag = [teks(b.gps_flag), teks(b.blok, 160) ? "perangkat: " + teks(b.blok, 160) : "", dariHp(c.ua, !!b.touch) ? "" : "absen dari laptop/PC"]
+      .filter(Boolean).join("; ").slice(0, 300) || null;
     const lat = num(b.lat), lng = num(b.lng), akurasi = num(b.akurasi);
     let jarak: number | null = null;
     const diatur = !!(s.lokasi_lat && s.lokasi_lng);
@@ -547,14 +552,14 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         await q(db.from("pegawai").insert({ nama, nip, no_hp: hp, kode }));
         return { pesan: `Pegawai ${nama} ditambahkan. Kode absen: ${kode} (berikan ke pegawai).` };
       }
-      case "setujui": await q(db.from("pegawai").update({ aktif: true, pending: false }).eq("id", id).eq("pending", true)); return { pesan: "Pendaftaran disetujui. Pegawai sudah bisa absen dari HP-nya." };
+      case "setujui": await q(db.from("pegawai").update({ aktif: true, pending: false }).eq("id", id).eq("pending", true)); return { pesan: "Pendaftaran disetujui. Pegawai sudah bisa absen." };
       case "tolak": {
         const pw = await q(db.from("pegawai").select("foto_wajah").eq("id", id).eq("pending", true).maybeSingle());
         if (pw?.foto_wajah) await db.storage.from("foto").remove([pw.foto_wajah]);
         await q(db.from("pegawai").delete().eq("id", id).eq("pending", true));
         return { pesan: "Pendaftaran ditolak dan dihapus." };
       }
-      case "reset_hp": await q(db.from("pegawai").update({ device_hash: null, device_info: null, device_at: null }).eq("id", id)); await q(db.from("sesi").delete().eq("peran", "pegawai").eq("ref_id", id)); return { pesan: "HP pegawai direset. Akun akan terikat ke HP berikutnya yang dipakai login." };
+      case "reset_hp": await q(db.from("pegawai").update({ device_hash: null, device_info: null, device_at: null }).eq("id", id)); await q(db.from("sesi").delete().eq("peran", "pegawai").eq("ref_id", id)); return { pesan: "Info HP pegawai dihapus. Pegawai bisa login lagi dengan kodenya dari HP / browser mana saja." };
       case "reset_wajah": {
         const p = await q(db.from("pegawai").select("foto_wajah").eq("id", id).maybeSingle());
         if (p?.foto_wajah) await db.storage.from("foto").remove([p.foto_wajah]);
