@@ -465,7 +465,7 @@ async function halPegawai(editId) {
   const TANYA = {
     tolak: n => `Tolak pendaftaran ${n}?`,
     kode_baru: n => `Buat kode baru untuk ${n}? Kode lama tidak berlaku lagi.`,
-    reset_hp: n => `Reset HP ${n}? Akun akan terikat ke HP berikutnya yang dipakai login.`,
+    reset_hp: n => `Hapus catatan HP ${n}? (Pegawai sudah bisa absen dari HP / browser mana saja, ini hanya menghapus info HP terakhir.)`,
     reset_wajah: n => `Hapus foto wajah acuan ${n}? Selfie absen berikutnya akan menjadi acuan wajah baru.`,
     hapus: n => `Hapus ${n} beserta SEMUA data absen dan fotonya? Tidak bisa dibatalkan.`,
   };
@@ -530,7 +530,6 @@ async function halPengaturan() {
       <p class="muted small" id="lokInfo">Tips: buka halaman ini dari HP saat berada di cafe, lalu ketuk "Pakai lokasi saya". ${koor ? `<a href="${linkMaps(s.lokasi_lat, s.lokasi_lng)}" target="_blank" rel="noopener">Lihat titik di Google Maps</a>` : ''}</p>
       <label>Radius yang diizinkan (meter)<input type="number" name="lokasi_radius" min="10" max="5000" value="${e(s.lokasi_radius)}"></label>
       ${sw('wajib_lokasi', 'Tolak absen di luar radius')}
-      ${sw('hanya_hp', 'Hanya bisa absen dari HP (tolak laptop/PC &amp; emulator)')}
       ${sw('wajib_foto', 'Wajib foto selfie saat absen')}
       ${sw('wajah_cek', 'Cocokkan wajah selfie dengan foto pendaftaran (absen tetap diterima, yang tidak cocok ditandai ⚠ Cek wajah)')}
     </div>

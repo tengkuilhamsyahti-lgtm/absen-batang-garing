@@ -299,6 +299,7 @@ function renderHome(flash, tipe = 'ok') {
   clearInterval(timerJam);
   const tick = () => { const j = jamStr(); elJam.innerHTML = j.slice(0, 5) + '<small>' + j.slice(5) + '</small>'; };
   tick(); timerJam = setInterval(tick, 500);
+  hariTampil = D.hari_ini;
 
   document.getElementById('navAbsen').onclick = ev => { ev.preventDefault(); muatHome(); };
   const fEmail = document.getElementById('fEmail');
@@ -433,10 +434,9 @@ function renderLokasi() {
   const chip = document.getElementById('locChip');
   if (!chip) return;
   const s = statusLokasi();
-  const blok = cekBlok();
-  if (blok) { s.ok = false; s.cls = 'bad'; s.teks = 'Terdeteksi ' + blok + '. Absen hanya bisa dari browser HP biasa'; }
-  else if (!pos && gpsError) { s.cls = 'bad'; s.teks = gpsError; }
-  const t = s.teks + (pos && !blok ? ' (±' + Math.round(pos.coords.accuracy) + ' m)' : '');
+  // Perangkat & browser apa pun boleh dipakai; cekBlok() hanya dikirim sebagai catatan untuk admin.
+  if (!pos && gpsError) { s.cls = 'bad'; s.teks = gpsError; }
+  const t = s.teks + (pos ? ' (±' + Math.round(pos.coords.accuracy) + ' m)' : '');
   chip.className = 'loc-chip ' + s.cls; chip.querySelector('span').textContent = t;
   const sl = document.getElementById('sheetLoc');
   if (sl) { sl.className = 'sheet-loc ' + s.cls; sl.textContent = t; }
@@ -577,6 +577,25 @@ function pasangKamera(aksi) {
     }
   });
 }
+
+// ---------- Segarkan data saat halaman dibuka lagi / berganti hari ----------
+// Halaman yang dibiarkan terbuka semalaman (atau dibuka lagi dari latar belakang) masih menampilkan
+// data kemarin, sehingga tombol absen hilang atau absen ditolak. Muat ulang data otomatis.
+let hariTampil = null, terakhirSegar = Date.now();
+function hariSekarang() { return D ? new Intl.DateTimeFormat('en-CA', { timeZone: D.tz }).format(now()) : null; }
+function sheetTerbuka() { const sh = document.getElementById('sheet'); return sh && !sh.hidden; }
+async function segarkan() {
+  if (!TOKEN || !D || !document.getElementById('jam') || sheetTerbuka()) return;
+  terakhirSegar = Date.now();
+  try { D = await api('pegawai_home', { token: TOKEN, device: DEV }); offset = D.serverMs - Date.now(); renderHome(); }
+  catch (err) { if (err.sesi) { keluarSesi(); tampilLogin(); } }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - terakhirSegar > 60000) segarkan(); });
+window.addEventListener('pageshow', ev => { if (ev.persisted) segarkan(); });
+setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  if ((hariTampil && hariSekarang() !== hariTampil) || Date.now() - terakhirSegar > 10 * 60000) segarkan();
+}, 30000);
 
 // ================= MULAI =================
 function rute() {
