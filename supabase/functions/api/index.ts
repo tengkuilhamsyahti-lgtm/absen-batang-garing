@@ -402,6 +402,13 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     return { pesan: "Email tersimpan. Laporan absen mingguan akan dikirim ke " + email + " setiap Senin pagi.", email };
   },
 
+  // Error yang terjadi di HP pegawai (JavaScript / kamera / pengenal wajah), dicatat untuk diagnosa.
+  async lapor_error(b, c) {
+    const h = typeof b.token === "string" && b.token.length >= 20 ? await sha256(b.token) : null;
+    await db.from("log_gagal").insert({ aksi: "hp:" + teks(b.jenis, 40), pesan: teks(b.pesan, 500), token_hash: h, ip: c.ip, ua: c.ua, info: b.info && typeof b.info === "object" ? b.info : null });
+    return { ok: true };
+  },
+
   async laporan_mingguan(b) {
     const s = await pengaturan();
     if (!s.cron_kunci || String(b.kunci ?? "") !== s.cron_kunci) gagal("Tidak diizinkan.");
@@ -421,13 +428,18 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     // Perangkat / browser apa pun diterima. Temuan perangkat tak biasa hanya ditandai untuk admin.
     const flag = [teks(b.gps_flag), teks(b.blok, 160) ? "perangkat: " + teks(b.blok, 160) : "", dariHp(c.ua, !!b.touch) ? "" : "absen dari laptop/PC"]
       .filter(Boolean).join("; ").slice(0, 300) || null;
+    const flagAkhir = () => [flag, gpsLonggar].filter(Boolean).join("; ").slice(0, 300) || null;
     const lat = num(b.lat), lng = num(b.lng), akurasi = num(b.akurasi);
-    let jarak: number | null = null;
+    let jarak: number | null = null, gpsLonggar = "";
     const diatur = !!(s.lokasi_lat && s.lokasi_lng);
     if (lat !== null && lng !== null && diatur) jarak = Math.round(jarakMeter(lat, lng, +s.lokasi_lat, +s.lokasi_lng) * 10) / 10;
     if (s.wajib_lokasi === "1" && diatur) {
       if (jarak === null) gagal("Lokasi GPS belum terbaca. Aktifkan GPS dan izinkan akses lokasi.");
-      if (jarak! > +s.lokasi_radius) gagal(`Anda berada ${Math.round(jarak!)} m dari ${s.lokasi_nama}. Absen hanya bisa dalam radius ${s.lokasi_radius} m.`);
+      // GPS di dalam ruangan sering meleset puluhan meter. Selisih karena akurasi GPS (maks 50 m) dimaafkan,
+      // absennya diterima tetapi ditandai untuk admin.
+      const longgar = Math.min(Math.max(akurasi ?? 0, 0), 50);
+      if (jarak! - longgar > +s.lokasi_radius) gagal(`Anda berada ${Math.round(jarak!)} m dari ${s.lokasi_nama}. Absen hanya bisa dalam radius ${s.lokasi_radius} m. Jika Anda sudah di lokasi, nyalakan GPS akurasi tinggi lalu tunggu beberapa detik.`);
+      if (jarak! > +s.lokasi_radius) gpsLonggar = `di luar radius ${Math.round(jarak!)} m (GPS ±${Math.round(akurasi ?? 0)} m)`;
     }
     const foto = await simpanJpeg(b.foto, `${n.ym}/${n.tgl.replace(/-/g, "")}_${n.jam.replace(/:/g, "")}_${p.id}_${aksi}_${acak(3)}.jpg`);
     if (!foto && s.wajib_foto === "1") gagal("Foto wajib diambil sebelum absen.");
@@ -460,7 +472,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       if (!sh[b.shift]) gagal("Pilih shift terlebih dahulu. Muat ulang halaman bila pilihan shift berubah.");
       await q(db.from("absensi").insert({
         pegawai_id: p.id, tanggal: n.tgl, status: "Hadir", jam_masuk: n.jam, keterangan: ket, ip_masuk: c.ip, foto_masuk: foto,
-        lat_masuk: lat, lng_masuk: lng, akurasi_masuk: akurasi, jarak_masuk: jarak, gps_flag_masuk: flag,
+        lat_masuk: lat, lng_masuk: lng, akurasi_masuk: akurasi, jarak_masuk: jarak, gps_flag_masuk: flagAkhir(),
         shift: b.shift, jadwal_masuk: sh[b.shift][0], jadwal_pulang: sh[b.shift][1],
         wajah_skor_masuk: wSkor, wajah_flag_masuk: wFlag,
       }));
@@ -469,7 +481,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const ketBaru = [absen.keterangan, ket].filter(Boolean).join(" | ");
     await q(db.from("absensi").update({
       jam_pulang: n.jam, ip_pulang: c.ip, keterangan: ketBaru, foto_pulang: foto,
-      lat_pulang: lat, lng_pulang: lng, akurasi_pulang: akurasi, jarak_pulang: jarak, gps_flag_pulang: flag,
+      lat_pulang: lat, lng_pulang: lng, akurasi_pulang: akurasi, jarak_pulang: jarak, gps_flag_pulang: flagAkhir(),
       wajah_skor_pulang: wSkor, wajah_flag_pulang: wFlag,
     }).eq("id", absen.id));
     return { pesan: `Absen pulang tercatat pukul ${n.jam.slice(0, 5)}. Terima kasih, hati-hati di jalan!` + wPesan, peringatan: !!wPesan };
@@ -688,16 +700,26 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  let bodyAksi = "", bodySub = "", bodyToken: unknown = null, bodyIp = "", bodyUa = "";
   try {
     if (req.method !== "POST") return json({ error: "Metode tidak didukung" }, 405);
     const b = await req.json().catch(() => ({}));
+    bodyAksi = teks(b?.aksi_api, 40); bodySub = typeof b?.aksi === "string" ? teks(b.aksi, 20) : ""; bodyToken = b?.token;
     const fn = AKSI[b?.aksi_api];
     if (!fn) return json({ error: "Aksi tidak dikenal" }, 400);
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
     const ua = (req.headers.get("user-agent") ?? "").slice(0, 300);
+    bodyIp = ip; bodyUa = ua;
     return json({ ok: true, data: await fn(b, { ip, ua }) });
   } catch (e) {
-    if (e instanceof Gagal) return json({ ok: false, error: e.message });
+    if (e instanceof Gagal) {
+      // Catat setiap penolakan untuk pegawai (bukan admin) agar penyebab gagal absen bisa ditelusuri.
+      if (!String(bodyAksi).startsWith("admin_")) {
+        const h = typeof bodyToken === "string" && bodyToken.length >= 20 ? await sha256(bodyToken).catch(() => null) : null;
+        await db.from("log_gagal").insert({ aksi: bodyAksi + (bodySub ? ":" + bodySub : ""), pesan: e.message.slice(0, 500), token_hash: h, ip: bodyIp, ua: bodyUa }).then(() => {}, () => {});
+      }
+      return json({ ok: false, error: e.message });
+    }
     console.error(e);
     return json({ ok: false, error: "Terjadi kesalahan server." }, 500);
   }

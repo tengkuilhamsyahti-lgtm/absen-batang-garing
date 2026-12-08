@@ -24,6 +24,14 @@ let TOKEN = simpan.get('bg_token');
 
 function setMode(m) { document.body.className = 'mode-' + m; }
 function keluarSesi() { TOKEN = null; simpan.set('bg_token', null); }
+// Laporkan kegagalan di HP ke server supaya admin bisa melihat penyebab absen gagal.
+let jmlLapor = 0;
+function laporError(jenis, pesan, info) {
+  if (jmlLapor++ > 10) return;
+  try { api('lapor_error', { token: TOKEN, device: DEV, jenis, pesan: String(pesan || '').slice(0, 500), info: info || null }).catch(() => {}); } catch (x) {}
+}
+window.addEventListener('error', ev => laporError('js', ev.message, { file: ev.filename, baris: ev.lineno }));
+window.addEventListener('unhandledrejection', ev => laporError('promise', ev.reason && (ev.reason.message || ev.reason)));
 
 // ================= LOGIN =================
 function tampilLogin(pesan, info) {
@@ -410,7 +418,9 @@ function statusLokasi() {
   const { latitude: la, longitude: lo } = pos.coords;
   if (!D.lokasi) return { ok: true, teks: 'Lokasi terbaca', cls: 'ok' };
   const d = jarak(la, lo, D.lokasi.lat, D.lokasi.lng);
-  const dalam = d <= D.lokasi.radius;
+  // Beri kelonggaran sesuai akurasi GPS (maks 50 m): di dalam ruangan GPS HP sering meleset.
+  const longgar = Math.min(Math.max(pos.coords.accuracy || 0, 0), 50);
+  const dalam = d - longgar <= D.lokasi.radius;
   return { ok: dalam || !wajibLokasi(), d, teks: (dalam ? 'Anda di ' : 'Di luar area ') + D.lokasi.nama + ' · ' + fmtJarak(d), cls: dalam ? 'ok' : 'bad' };
 }
 function cekBlok() {
@@ -495,6 +505,7 @@ function pasangKamera(aksi) {
       video.srcObject = stream; camMsg.hidden = true; video.play().catch(() => {});
     } catch (err) {
       camMsg.hidden = false; camMsg.textContent = 'Kamera tidak bisa dibuka di browser ini. Ketuk "Pakai kamera HP".';
+      laporError('kamera', (err && (err.name + ': ' + err.message)) || 'kamera gagal');
       $('lblFile').hidden = false; $('btnJepret').hidden = true;
     }
   }
@@ -542,7 +553,15 @@ function pasangKamera(aksi) {
   async function periksaWajah(mentah, foto) {
     foto.cekWajah = true; renderLokasi();
     const info = $('sheetWajah'); info.hidden = false; info.className = 'sheet-loc'; info.textContent = 'Memeriksa wajah…';
-    const h = await WAJAH.baca(mentah);
+    // Batasi waktu pemeriksaan wajah agar tombol Kirim tidak macet di HP yang lambat.
+    let h;
+    try {
+      h = await Promise.race([
+        WAJAH.baca(mentah),
+        new Promise(r => setTimeout(() => r({ vektor: null, info: 'pemeriksaan wajah terlalu lama' }), 20000)),
+      ]);
+    } catch (x) { h = { vektor: null, info: 'pemeriksaan wajah error: ' + (x && x.message) }; }
+    if (h.info && h.info !== 'wajah tidak terdeteksi') laporError('wajah', h.info);
     if (FOTO !== foto) return; // foto sudah diulang
     foto.cekWajah = false; foto.wajah = h.vektor; foto.wajah_info = h.info || '';
     if (h.vektor) { info.className = 'sheet-loc ok'; info.textContent = '✓ Wajah terdeteksi'; }
@@ -573,6 +592,7 @@ function pasangKamera(aksi) {
       tutup(); await muatUlang(r.peringatan ? r.pesan : '', r.peringatan ? 'warn' : 'ok'); ucapan(aksi, r);
     } catch (err) {
       if (err.sesi) { tutup(); keluarSesi(); return tampilLogin(); }
+      laporError('kirim', err.message, { aksi });
       tutup(); await muatUlang(err.message, 'err');
     }
   });
