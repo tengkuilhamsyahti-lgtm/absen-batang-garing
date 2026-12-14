@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -267,6 +267,11 @@ async function halRekap(bulan, tahun) {
         <select name="bulan">${BULAN.slice(1).map((b, i) => `<option value="${i + 1}" ${i + 1 === d.bulan ? 'selected' : ''}>${b}</option>`).join('')}</select>
         <input type="number" name="tahun" value="${d.tahun}" min="2000" max="2100" style="width:6rem">
         <button class="btn">Tampilkan</button></form></div>
+    <div class="card wa-card">
+      <h2>📲 Gambar Rekap untuk Grup WhatsApp</h2>
+      <p class="muted small">Satu gambar berisi persentase kehadiran setiap pegawai ${per} (sampai hari ini), lengkap dengan jumlah hadir, terlambat, dan tidak masuk. Siap dikirim ke grup WhatsApp.</p>
+      <div class="actions-row"><button class="btn primary" id="btnGambar">🖼️ Buat gambar rekap</button></div>
+    </div>
     <div class="card">
       <h2>${ikon('dl')} Download Rekap ${per}</h2>
       <p class="muted small">Excel berisi ringkasan per pegawai, kehadiran harian, dan detail jam/lokasi. File ZIP berisi Excel tersebut ditambah semua foto absen (${jmlFoto} foto), dikelompokkan per pegawai.</p>
@@ -304,6 +309,7 @@ async function halRekap(bulan, tahun) {
     const p = R.pegawai.find(x => x.id == b.dataset.p);
     editAbsen(p, b.dataset.t, (R.absen[p.id] || {})[b.dataset.t], R.SH, () => halRekap(d.bulan, d.tahun));
   });
+  document.getElementById('btnGambar').onclick = () => bukaGambarRekap(d);
   document.getElementById('btnXlsx').onclick = () => unduh(d, false);
   document.getElementById('btnZip').onclick = () => unduh(d, true);
   const hapus = async hanyaFoto => {
@@ -315,6 +321,97 @@ async function halRekap(bulan, tahun) {
   };
   document.getElementById('btnHapusFoto').onclick = () => hapus(true);
   document.getElementById('btnHapusSemua').onclick = () => hapus(false);
+}
+
+// ---------- Gambar rekap untuk grup WhatsApp ----------
+function muatGambar(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
+async function gambarRekap(d) {
+  const R = hitungRekap(d);
+  const rows = R.pegawai.filter(p => p.aktif).map(p => ({ p, x: R.ringkas[p.id] }))
+    .sort((a, b) => b.x.persen - a.x.persen || a.x.terlambat - b.x.terlambat || a.p.nama.localeCompare(b.p.nama));
+  const W = 1080, PAD = 56, HEAD = 300, RH = 112, FOOT = 190;
+  const H = HEAD + Math.max(rows.length, 1) * RH + FOOT;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const F = (w, z) => `${w} ${z}px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  const kotak = (x, y, w, h, r, warna) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = warna; g.fill(); };
+  const potong = (t, maks) => { if (g.measureText(t).width <= maks) return t; while (t.length > 1 && g.measureText(t + '…').width > maks) t = t.slice(0, -1); return t + '…'; };
+  const warnaPersen = v => (v >= 90 ? '#15803d' : v >= 75 ? '#b45309' : '#b91c1c');
+  // latar
+  g.fillStyle = '#eef2f0'; g.fillRect(0, 0, W, H);
+  // kepala
+  const grad = g.createLinearGradient(0, 0, W, HEAD); grad.addColorStop(0, '#0f5132'); grad.addColorStop(1, '#1f7a4d');
+  g.fillStyle = grad; g.fillRect(0, 0, W, HEAD - 40);
+  const logo = await muatGambar('logo.png');
+  let tx = PAD;
+  if (logo) { g.save(); g.beginPath(); g.arc(PAD + 50, 110, 50, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.clip(); g.drawImage(logo, PAD + 6, 66, 88, 88); g.restore(); tx = PAD + 124; }
+  g.fillStyle = '#fff'; g.font = F(800, 50); g.fillText('Rekap Kehadiran', tx, 102);
+  g.font = F(600, 30); g.globalAlpha = .9; g.fillText(`${BG.C.NAMA} · ${BULAN[d.bulan]} ${d.tahun}`, tx, 146); g.globalAlpha = 1;
+  const sampai = d.hari_ini < d.akhir ? d.hari_ini : d.akhir;
+  g.font = F(400, 24); g.globalAlpha = .8; g.fillText('Data sampai ' + tglIndo(sampai), tx, 186); g.globalAlpha = 1;
+  // ringkasan rata-rata
+  const rata = rows.length ? Math.round(rows.reduce((t, r) => t + r.x.persen, 0) / rows.length * 10) / 10 : 0;
+  kotak(PAD, HEAD - 84, W - PAD * 2, 88, 20, '#fff');
+  g.fillStyle = '#475569'; g.font = F(600, 26); g.fillText('Rata-rata kehadiran tim', PAD + 30, HEAD - 30);
+  g.fillStyle = warnaPersen(rata); g.font = F(800, 44); g.textAlign = 'right'; g.fillText(rata + '%', W - PAD - 30, HEAD - 24); g.textAlign = 'left';
+  // baris pegawai
+  let y = HEAD + 20;
+  if (!rows.length) { g.fillStyle = '#64748b'; g.font = F(400, 28); g.fillText('Belum ada pegawai aktif.', PAD, y + 50); }
+  rows.forEach((r, i) => {
+    const { p, x } = r, warna = warnaPersen(x.persen);
+    kotak(PAD, y, W - PAD * 2, RH - 14, 18, '#fff');
+    // nomor
+    kotak(PAD + 20, y + 22, 54, 54, 27, i < 3 && x.persen >= 90 ? '#fef3c7' : '#f1f5f9');
+    g.fillStyle = '#0f172a'; g.font = F(800, 26); g.textAlign = 'center'; g.fillText(String(i + 1), PAD + 47, y + 59); g.textAlign = 'left';
+    // nama + detail
+    g.font = F(700, 30); g.fillStyle = '#0f172a'; g.fillText(potong(p.nama, 420), PAD + 96, y + 44);
+    const det = [`Hadir ${x.hadir}/${Math.max(x.hari_kerja - x.Cuti, 0)}`, x.terlambat ? `Telat ${x.terlambat}` : '', x.alpa ? `Tidak masuk ${x.alpa}` : '', x.Cuti ? `Cuti ${x.Cuti}` : '', x.Izin + x.Sakit ? `Izin/Sakit ${x.Izin + x.Sakit}` : ''].filter(Boolean).join(' · ');
+    g.font = F(400, 22); g.fillStyle = '#64748b'; g.fillText(potong(det, 440), PAD + 96, y + 78);
+    // bilah persen
+    const bx = PAD + 560, bw = 200, by = y + 40;
+    kotak(bx, by, bw, 18, 9, '#e2e8f0');
+    if (x.persen > 0) kotak(bx, by, Math.max(18, bw * Math.min(x.persen, 100) / 100), 18, 9, warna);
+    g.fillStyle = warna; g.font = F(800, 34); g.textAlign = 'right'; g.fillText(x.persen + '%', W - PAD - 22, y + 62); g.textAlign = 'left';
+    y += RH;
+  });
+  // kaki
+  y += 10;
+  const leg = [['#15803d', '≥ 90% Sangat baik'], ['#b45309', '75–89% Cukup'], ['#b91c1c', '< 75% Perlu ditingkatkan']];
+  let lx = PAD; g.font = F(600, 22);
+  for (const [w, t] of leg) { kotak(lx, y + 4, 22, 22, 6, w); g.fillStyle = '#334155'; g.fillText(t, lx + 32, y + 23); lx += g.measureText(t).width + 72; }
+  g.fillStyle = '#64748b'; g.font = F(400, 21);
+  g.fillText('% hadir = hari hadir ÷ hari kerja wajib sejak terdaftar (cuti tidak dihitung).', PAD, y + 70);
+  g.fillText(`Dibuat ${tglIndo(d.hari_ini)} pukul ${jamPendek(d.jam)} WIB · Sistem Absensi ${BG.C.NAMA}`, PAD, y + 104);
+  g.fillStyle = '#0f5132'; g.font = F(700, 24); g.fillText('Terus semangat dan disiplin ya, tim! 💪', PAD, y + 146);
+  return { canvas: c, nama: `Rekap-Kehadiran-${aman(BG.C.NAMA).replace(/ /g, '-')}-${BULAN[d.bulan]}-${d.tahun}-${d.hari_ini}` };
+}
+async function bukaGambarRekap(d0) {
+  const b = document.getElementById('btnGambar'); b.disabled = true; b.textContent = 'Membuat gambar…';
+  try {
+    // Ambil data paling baru supaya rekap benar-benar terkini.
+    const d = await A('admin_data', { bulan: d0.bulan, tahun: d0.tahun });
+    const { canvas, nama } = await gambarRekap(d);
+    const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.95));
+    const url = URL.createObjectURL(blob);
+    const file = new File([blob], nama + '.jpg', { type: 'image/jpeg' });
+    const bisaBagi = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const dlg = document.getElementById('dlgEdit');
+    dlg.innerHTML = `<div class="dlg-wa"><h2>Gambar Rekap ${BULAN[d.bulan]} ${d.tahun}</h2>
+      <p class="muted small">${bisaBagi ? 'Ketuk "Bagikan ke WhatsApp" lalu pilih grup, atau unduh dulu gambarnya.' : 'Unduh gambarnya, lalu kirim ke grup WhatsApp sebagai foto.'}</p>
+      <img src="${url}" alt="Rekap kehadiran" class="wa-pratinjau">
+      <div class="actions-row">${bisaBagi ? '<button class="btn primary" id="btnBagi">📲 Bagikan ke WhatsApp</button>' : ''}
+        <a class="btn ${bisaBagi ? '' : 'primary'}" id="btnUnduhGbr" href="${url}" download="${nama}.jpg">${ikon('dl')} Unduh gambar (JPG)</a>
+        <button class="btn" id="btnTutupGbr">Tutup</button></div></div>`;
+    dlg.showModal();
+    dlg.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+    document.getElementById('btnTutupGbr').onclick = () => dlg.close();
+    const bg = document.getElementById('btnBagi');
+    if (bg) bg.onclick = async () => {
+      try { await navigator.share({ files: [file], title: 'Rekap Kehadiran', text: `Rekap kehadiran ${BG.C.NAMA} ${BULAN[d.bulan]} ${d.tahun}` }); }
+      catch (err) { if (err.name !== 'AbortError') toast('Tidak bisa membagikan langsung. Unduh gambarnya lalu kirim ke WhatsApp.', 'warn'); }
+    };
+  } catch (err) { toast(err.message, 'err'); }
+  finally { b.disabled = false; b.textContent = '🖼️ Buat gambar rekap'; }
 }
 
 // ---------- Download Excel / ZIP ----------

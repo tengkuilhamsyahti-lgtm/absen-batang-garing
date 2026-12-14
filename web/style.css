@@ -392,3 +392,11 @@ label.check.setuju input{margin-top:.2rem}
 .ucapan.telat h2{color:#b91c1c;text-transform:uppercase}
 .ucapan .ucapan-telat-info{background:#fef2f2;color:#991b1b;border-radius:12px;padding:.5rem .7rem;font-weight:700;font-size:.88rem}
 @keyframes goyang{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+
+/* Gambar rekap WhatsApp */
+.wa-card { border-left: 4px solid #25d366; }
+.wa-pratinjau { display: block; width: 100%; max-height: 60vh; object-fit: contain; background: #eef2f0; border-radius: 12px; margin: .5rem 0 1rem; border: 1px solid #e2e8f0; }
+.dlg-wa{width:min(560px,calc(92vw - 2rem));display:flex;flex-direction:column;gap:.4rem}
+.dlg-wa h2{margin:0}
+.dlg-wa .actions-row{display:flex;flex-direction:column;gap:.5rem}
+#dlgEdit:has(.dlg-wa){max-width:min(600px,92vw)}
