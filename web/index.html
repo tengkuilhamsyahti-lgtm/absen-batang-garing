@@ -326,7 +326,7 @@ function renderHome(flash, tipe = 'ok') {
   const bc = document.getElementById('btnCuti');
   if (bc) bc.onclick = () => {
     if (!confirm('Ambil cuti bulanan hari ini? Jatah cuti bulan ini berkurang 1.')) return;
-    kirimCutiSakit('cuti', '', bc);
+    kirimCuti('cuti', '', bc);
   };
   if (!window.isSecureContext && location.hostname !== 'localhost') {
     const w = document.createElement('div'); w.className = 'alert err';
@@ -338,7 +338,7 @@ function renderHome(flash, tipe = 'ok') {
   renderLokasi();
 }
 
-async function kirimCutiSakit(aksi, ket, btn) {
+async function kirimCuti(aksi, ket, btn) {
   btn.disabled = true;
   try {
     const r = await api('cuti_sakit', { token: TOKEN, device: DEV, aksi, keterangan: ket });

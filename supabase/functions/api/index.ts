@@ -487,18 +487,18 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     return { pesan: `Absen pulang tercatat pukul ${n.jam.slice(0, 5)}. Terima kasih, hati-hati di jalan!` + wPesan, peringatan: !!wPesan };
   },
 
+  // Pegawai hanya bisa mengajukan cuti. Izin sakit tidak ada di aplikasi (hanya diberikan langsung oleh owner).
   async cuti_sakit(b, c) {
     const p = await pegawaiDariSesi(b, c.ua);
     const s = await pengaturan();
     const n = sekarang();
     const { absen } = await absenAktif(p.id, s);
     if (absen) gagal("Hari ini Anda sudah punya catatan absen.");
-    if (b.aksi !== "cuti") gagal("Izin sakit dicatat oleh admin. Hubungi admin.");
-    const cuti = true;
+    if (b.aksi !== "cuti") gagal("Aksi tidak dikenal.");
     const jatah = Math.max(0, +(s.jatah_libur || 2));
-    if (cuti && await cutiTerpakai(p.id, n.ym) >= jatah) gagal(`Jatah cuti bulan ini sudah habis (${jatah} kali).`);
-    await q(db.from("absensi").insert({ pegawai_id: p.id, tanggal: n.tgl, status: cuti ? "Cuti" : "Sakit", keterangan: teks(b.keterangan), ip_masuk: c.ip }));
-    return { pesan: cuti ? `Cuti hari ini tercatat. Sisa jatah cuti bulan ini: ${Math.max(0, jatah - await cutiTerpakai(p.id, n.ym))}.` : "Izin sakit tercatat. Semoga lekas sembuh!" };
+    if (await cutiTerpakai(p.id, n.ym) >= jatah) gagal(`Jatah cuti bulan ini sudah habis (${jatah} kali).`);
+    await q(db.from("absensi").insert({ pegawai_id: p.id, tanggal: n.tgl, status: "Cuti", keterangan: teks(b.keterangan), ip_masuk: c.ip }));
+    return { pesan: `Cuti hari ini tercatat. Sisa jatah cuti bulan ini: ${Math.max(0, jatah - await cutiTerpakai(p.id, n.ym))}.` };
   },
 
   // ---------- admin ----------
@@ -608,7 +608,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       await q(db.from("absensi").delete().eq("pegawai_id", pid).eq("tanggal", tgl));
       return { pesan: "Data absen dihapus." };
     }
-    const STATUS = ["Hadir", "Cuti", "Sakit", "Izin", "Dinas Luar"];
+    const STATUS = ["Hadir", "Cuti", "Izin", "Dinas Luar"];
     const status = STATUS.includes(b.status) ? b.status : "Hadir";
     const norm = (v: unknown) => /^\d{2}:\d{2}$/.test(String(v ?? "")) ? String(v) + ":00" : null;
     const s = await pengaturan();
