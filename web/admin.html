@@ -236,8 +236,9 @@ function hitungRekap(d) {
   for (const p of pegawai) {
     const x = { Siang: 0, Malam: 0, hari_kerja: 0, hadir: 0, terlambat: 0, pulang_cepat: 0, tidak_pulang: 0, Izin: 0, Cuti: 0, 'Dinas Luar': 0, alpa: 0, menit: 0 };
     for (const t of tanggal) {
-      if (isHK(t) && t <= d.hari_ini && t >= String(p.created_at).slice(0, 10)) x.hari_kerja++;
       const r = (absen[p.id] || {})[t];
+      // Hari ini baru dihitung sebagai hari kerja bila pegawai sudah punya catatan (shift-nya bisa belum mulai).
+      if (isHK(t) && (t < d.hari_ini || (t === d.hari_ini && r)) && t >= String(p.created_at).slice(0, 10)) x.hari_kerja++;
       if (r) {
         if (r.status === 'Hadir') {
           x.hadir++; hitungShift(x, r.shift);
