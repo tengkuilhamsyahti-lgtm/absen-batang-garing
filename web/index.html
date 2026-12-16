@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -41,7 +41,7 @@ function tampilLogin(pesan, info) {
     <div class="auth-brand">
       ${logo('lg')}
       <h1>Absensi<br>${e(BG.C.NAMA)}</h1>
-      <p>Absen masuk dan pulang cukup dengan selfie di lokasi. Waktu, tanggal, dan tempat tercatat otomatis.</p>
+      <p>Absen masuk cukup dengan selfie di lokasi. Waktu, tanggal, dan tempat tercatat otomatis.</p>
       <ul class="auth-points">
         <li>${ikon('cam')} Foto selfie dengan cap waktu</li>
         <li>${ikon('pin')} Lokasi GPS tervalidasi</li>
@@ -475,7 +475,8 @@ function shiftSaran() {
 function renderHome(flash, tipe = 'ok') {
   setMode('pegawai');
   const a = D.absen;
-  const aksi = !a ? 'masuk' : (a.status === 'Hadir' && !a.jam_pulang ? 'pulang' : null);
+  // Absen pulang dihapus: staf cukup absen masuk satu kali per hari.
+  const aksi = !a ? 'masuk' : null;
   D.aksi = aksi;
   const nm = D.pegawai.nama, bln = BULAN[+D.hari_ini.slice(5, 7)];
   const tol = D.toleransi;
@@ -504,22 +505,22 @@ function renderHome(flash, tipe = 'ok') {
       <div class="today">
         <div class="today-item"><span class="lbl">Masuk</span><strong>${jamPendek(a && a.jam_masuk)}</strong>
           ${a && terlambat(a, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : a && a.jam_masuk ? '<span class="badge ok">Tepat waktu</span>' : ''}</div>
-        <div class="today-item"><span class="lbl">Pulang</span><strong>${jamPendek(a && a.jam_pulang)}</strong>
-          ${a && a.jam_pulang ? `<span class="badge">${fmtDurasi(durasi(a))}</span>` : ''}</div>
+        <div class="today-item"><span class="lbl">Shift</span><strong>${a && a.shift ? e(a.shift) : '–'}</strong>
+          ${a && a.shift ? `<span class="badge">${(([x, y]) => x + '–' + y)(BG.jadwal(a, D.shift))}</span>` : ''}</div>
       </div>
       ${aksi === 'masuk' ? `<div class="shift-pick${Object.keys(D.shift).length === 1 ? ' satu' : ''}" role="radiogroup" aria-label="Pilih shift">
         ${Object.entries(D.shift).map(([n, [m, p]]) => `<label class="sp"><input type="radio" name="pilih_shift" value="${n}" ${n === saran ? 'checked' : ''}>
           <span><b>${n === 'Malam' ? '🌙' : n === 'Penuh' ? '☀️🌙' : '☀️'} Shift ${n}${n === 'Penuh' ? ' (Sabtu)' : ''}</b><small>${m} – ${p}</small></span></label>`).join('')}
       </div>` : ''}
       ${aksi ? `
-        <button type="button" class="cta ${aksi}" id="btnAbsen">${ikon('cam')}<span>Absen ${aksi === 'masuk' ? 'Masuk' : 'Pulang'}</span></button>
-        <p class="hint">Ambil foto selfie di ${e(D.nama_tempat)}. Waktu, tanggal, dan lokasi otomatis tercetak di foto.</p>
+        <button type="button" class="cta ${aksi}" id="btnAbsen">${ikon('cam')}<span>Absen Masuk</span></button>
+        <p class="hint">Ambil foto selfie di ${e(D.nama_tempat)}. Waktu, tanggal, dan lokasi otomatis tercetak di foto. Kamera bermasalah? Pilih "Absen tanpa foto" di layar foto.</p>
         ${aksi === 'masuk' && !D.ada_hari_ini ? `
         <div class="opsi-hari">
           <button type="button" class="btn" id="btnCuti" ${D.sisa_cuti < 1 ? 'disabled' : ''}>🏖️ Cuti Bulanan<small>Sisa ${D.sisa_cuti} dalam bulan ${bln}</small></button>
         </div>` : ''}`
       : a.status !== 'Hadir' ? `<div class="done-box info">Status hari ini: <strong>${e(a.status)}</strong>${a.keterangan ? '<br>' + e(a.keterangan) : ''}</div>`
-      : '<div class="done-box">✓ Absen hari ini sudah lengkap. Terima kasih!</div>'}
+      : `<div class="done-box">✓ Absen masuk hari ini sudah tercatat${a.jam_masuk ? ' pukul ' + jamPendek(a.jam_masuk) : ''}. Selamat bekerja!</div>`}
     </section>
     ${D.pegawai.id_staf ? `<section class="panel kartu-panel">
       <div><b>🪪 Kartu Staf</b><span class="muted small">ID ${e(D.pegawai.id_staf)} · simpan kartu berisi ID Staf dan kode absen kamu</span></div>
@@ -541,7 +542,7 @@ function renderHome(flash, tipe = 'ok') {
         ${D.riwayat.map(r => `<li>
           <div class="h-date"><strong>${+r.tanggal.slice(8)}</strong><span>${HARI[tglObj(r.tanggal).getUTCDay()].slice(0, 3)}</span></div>
           <div class="h-body">${r.status === 'Hadir'
-            ? `<span>${r.shift ? (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Penuh' ? '☀️🌙 ' : '☀️ ') : ''}${jamPendek(r.jam_masuk)} → ${jamPendek(r.jam_pulang)}</span>${terlambat(r, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Hadir</span>'}`
+            ? `<span>${r.shift ? (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Penuh' ? '☀️🌙 ' : '☀️ ') : ''}Masuk ${jamPendek(r.jam_masuk)}</span>${terlambat(r, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Hadir</span>'}`
             : `<span>${e(r.keterangan || '-')}</span><span class="badge info">${e(r.status)}</span>`}</div></li>`).join('') || '<li class="empty">Belum ada absen bulan ini.</li>'}
       </ul>
     </section>
@@ -719,6 +720,8 @@ function renderLokasi() {
   chip.className = 'loc-chip ' + s.cls; chip.querySelector('span').textContent = t;
   const sl = document.getElementById('sheetLoc');
   if (sl) { sl.className = 'sheet-loc ' + s.cls; sl.textContent = t; }
+  const tf = document.getElementById('btnKirimTF');
+  if (tf && !tf.dataset.kirim) tf.disabled = !s.ok || (!!D.lokasi && !pos);
   const b = document.getElementById('btnKirim');
   if (b && !b.dataset.kirim) {
     const fotoTanpaLokasi = wajibLokasi() && FOTO.data && FOTO.lat === null;
@@ -742,7 +745,7 @@ function mulaiGps() {
 let FOTO = { data: '', lat: null };
 function sheetHtml(aksi, a) {
   return `<div class="sheet" id="sheet" hidden><div class="sheet-card">
-    <div class="sheet-head"><strong>Foto Absen ${aksi === 'masuk' ? 'Masuk' : 'Pulang'} <span id="shTitle">${aksi === 'pulang' && a && a.shift ? '· Shift ' + e(a.shift) : ''}</span></strong>
+    <div class="sheet-head"><strong>Foto Absen Masuk <span id="shTitle"></span></strong>
       <button type="button" class="x" id="btnTutup" aria-label="Tutup">✕</button></div>
     <div class="cam"><video id="video" playsinline autoplay muted></video><canvas id="canvas" hidden></canvas><div class="cam-msg" id="camMsg">Membuka kamera…</div></div>
     <div class="sheet-loc" id="sheetLoc"></div>
@@ -752,6 +755,17 @@ function sheetHtml(aksi, a) {
       <div class="sheet-actions" id="actAmbil">
         <label class="btn ghost" id="lblFile" hidden>Pakai kamera HP<input type="file" accept="image/*" capture="user" id="fileCam" hidden></label>
         <button type="button" class="btn primary big" id="btnJepret">${ikon('cam')} Ambil Foto</button>
+      </div>
+      <button type="button" class="link-tf" id="btnTanpaFoto">📵 Foto tidak bisa? Absen tanpa foto</button>
+      <div class="tanpa-foto" id="tanpaFoto" hidden>
+        <p class="tf-info"><b>Absen tanpa foto</b><br>Pakai pilihan ini hanya jika kamera benar-benar tidak bisa dipakai. Lokasi GPS kamu tetap wajib di area cafe, dan absen ini ditandai untuk diperiksa admin.</p>
+        <label>Alasan foto tidak bisa diambil
+          <select id="tfAlasan"><option value="">Pilih alasan…</option><option>Kamera tidak bisa dibuka</option><option>Kamera HP rusak</option><option>Foto gagal tersimpan / memori penuh</option><option>Izin kamera ditolak browser</option><option>Lainnya</option></select></label>
+        <input id="tfLain" placeholder="Tulis alasannya" maxlength="80" hidden>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" id="btnTfBatal">Kembali ke foto</button>
+          <button type="button" class="btn primary big" id="btnKirimTF">Kirim Absen</button>
+        </div>
       </div>
       <div class="sheet-actions" id="actKirim" hidden>
         <button type="button" class="btn ghost" id="btnUlang">Ulangi</button>
@@ -773,7 +787,8 @@ function pasangKamera(aksi) {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
       video.srcObject = stream; camMsg.hidden = true; video.play().catch(() => {});
     } catch (err) {
-      camMsg.hidden = false; camMsg.textContent = 'Kamera tidak bisa dibuka di browser ini. Ketuk "Pakai kamera HP".';
+      camMsg.hidden = false; camMsg.textContent = 'Kamera tidak bisa dibuka di browser ini. Ketuk "Pakai kamera HP", atau jika tetap tidak bisa, pilih "Absen tanpa foto".';
+      $('btnTanpaFoto').classList.add('menonjol');
       laporError('kamera', (err && (err.name + ': ' + err.message)) || 'kamera gagal');
       $('lblFile').hidden = false; $('btnJepret').hidden = true;
     }
@@ -782,7 +797,7 @@ function pasangKamera(aksi) {
     sheet.hidden = true; document.body.classList.remove('noscroll');
     if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
   }
-  function tampilAmbil() { video.hidden = false; canvas.hidden = true; $('actAmbil').hidden = false; $('actKirim').hidden = true; }
+  function tampilAmbil() { video.hidden = false; canvas.hidden = true; $('actAmbil').hidden = false; $('actKirim').hidden = true; $('btnTanpaFoto').hidden = false; $('tanpaFoto').hidden = true; }
 
   // Foto + cap waktu, tanggal, lokasi
   function cetak(src, sw, sh, mirror) {
@@ -815,7 +830,7 @@ function pasangKamera(aksi) {
       lat: pos ? pos.coords.latitude : null, lng: pos ? pos.coords.longitude : null, akurasi: pos ? pos.coords.accuracy : null,
     };
     video.hidden = true; canvas.hidden = false; camMsg.hidden = true;
-    $('actAmbil').hidden = true; $('actKirim').hidden = false;
+    $('actAmbil').hidden = true; $('actKirim').hidden = false; $('btnTanpaFoto').hidden = true;
     renderLokasi();
     if (mentah) periksaWajah(mentah, FOTO);
   }
@@ -838,8 +853,34 @@ function pasangKamera(aksi) {
     renderLokasi();
   }
 
-  $('btnAbsen').addEventListener('click', () => { const s = shiftDipilih(); if (s && aksi === 'masuk') $('shTitle').textContent = '· Shift ' + s; buka(); });
+  $('btnAbsen').addEventListener('click', () => { const s = shiftDipilih(); if (s) $('shTitle').textContent = '· Shift ' + s; buka(); });
   $('btnTutup').addEventListener('click', tutup);
+  // Alternatif bila foto tidak bisa diambil: absen dengan lokasi GPS + alasan, ditandai untuk admin.
+  $('btnTanpaFoto').addEventListener('click', () => {
+    $('tanpaFoto').hidden = false; $('btnTanpaFoto').hidden = true; $('actAmbil').hidden = true; $('actKirim').hidden = true;
+    FOTO = { data: '', lat: null }; $('sheetWajah').hidden = true; renderLokasi();
+  });
+  $('btnTfBatal').addEventListener('click', () => { if (stream) tampilAmbil(); else { $('tanpaFoto').hidden = true; $('btnTanpaFoto').hidden = false; $('actAmbil').hidden = false; } });
+  $('tfAlasan').addEventListener('change', () => { $('tfLain').hidden = $('tfAlasan').value !== 'Lainnya'; });
+  $('btnKirimTF').addEventListener('click', async () => {
+    const pilih = $('tfAlasan').value, lain = $('tfLain').value.trim();
+    if (!pilih) return toast('Pilih alasan foto tidak bisa diambil.', 'err');
+    if (pilih === 'Lainnya' && lain.length < 3) return toast('Tulis alasannya.', 'err');
+    if (!statusLokasi().ok || (D.lokasi && !pos)) return toast('Lokasi GPS belum terbaca atau kamu di luar area cafe.', 'err');
+    const b = $('btnKirimTF'); b.disabled = true; b.dataset.kirim = '1'; b.textContent = 'Mengirim…';
+    try {
+      const r = await api('absen', {
+        token: TOKEN, device: DEV, aksi, shift: shiftDipilih(), tanpa_foto: true, alasan_tanpa_foto: pilih === 'Lainnya' ? 'Lainnya: ' + lain : pilih,
+        lat: pos ? pos.coords.latitude : null, lng: pos ? pos.coords.longitude : null, akurasi: pos ? pos.coords.accuracy : null,
+        touch: sentuh, blok: cekBlok(), gps_flag: cekGps(), keterangan: $('fKet').value,
+      });
+      tutup(); await muatUlang(r.peringatan ? r.pesan : '', r.peringatan ? 'warn' : 'ok'); ucapan(aksi, r);
+    } catch (err) {
+      if (err.sesi) { tutup(); keluarSesi(); return tampilLogin(); }
+      laporError('kirim', err.message, { aksi, tanpa_foto: true });
+      b.disabled = false; delete b.dataset.kirim; b.textContent = 'Kirim Absen'; toast(err.message, 'err');
+    }
+  });
   $('btnJepret').addEventListener('click', () => { if (video.videoWidth) cetak(video, video.videoWidth, video.videoHeight, true); });
   $('btnUlang').addEventListener('click', () => { FOTO = { data: '', lat: null }; $('sheetWajah').hidden = true; if (stream) tampilAmbil(); else $('fileCam').click(); });
   $('fileCam').addEventListener('change', ev => {

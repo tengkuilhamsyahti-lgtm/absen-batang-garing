@@ -444,3 +444,10 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem
 .kop-mini{border-bottom:2px solid var(--brand,#5a0d17);padding-bottom:.5rem;margin-bottom:.6rem}.kop-mini b{display:block;font-size:1.05rem;letter-spacing:.5px;color:#5a0d17}.kop-mini span{display:block;font-size:.8rem;color:#475569}
 .kode-besar.kode-id{letter-spacing:.08em;font-size:2rem;white-space:nowrap}
 .kartu-panel{display:flex;align-items:center;justify-content:space-between;gap:.8rem}.kartu-panel>div{display:flex;flex-direction:column}.kartu-panel>.btn{white-space:nowrap;flex-shrink:0}
+
+/* Absen tanpa foto (alternatif bila kamera tidak bisa dipakai) */
+.link-tf{display:block;width:100%;margin:.7rem 0 0;background:none;border:0;color:var(--muted);font:inherit;font-size:.86rem;font-weight:600;text-decoration:underline;cursor:pointer;padding:.4rem}
+.link-tf.menonjol{background:var(--amber-soft);color:#92400e;text-decoration:none;border-radius:12px;padding:.75rem;font-size:.95rem}
+.tanpa-foto{margin-top:.6rem}.tanpa-foto label{margin-bottom:.6rem}
+.tf-info{background:var(--amber-soft);color:#92400e;border-radius:12px;padding:.7rem .85rem;font-size:.85rem;line-height:1.45;margin:0 0 .8rem}
+.flag.tanpa-foto{color:#92400e;background:var(--amber-soft)}

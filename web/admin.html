@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -151,7 +151,8 @@ async function halHari(tgl) {
     return `<div class="shot">${url ? `<button type="button" class="thumb" data-foto="${e(url)}" data-judul="${e(p.nama + ' · ' + (jenis === 'masuk' ? 'Masuk ' : 'Pulang ') + jamPendek(jam))}"><img src="${e(url)}" alt="" loading="lazy"></button>` : ''}
       <div><strong>${jamPendek(jam)}</strong>${la !== null && lo !== null ? `<a class="dist ${ja !== null && ja > +s.lokasi_radius ? 'bad' : 'ok'}" href="${linkMaps(la, lo)}" target="_blank" rel="noopener">${ikon('pin')}${ja !== null ? Math.round(ja) + ' m' : 'Peta'}</a>` : ''}
       ${fl ? `<br><span class="flag" title="${e(fl)}">⚠ Cek lokasi</span>` : ''}
-      ${r['wajah_flag_' + jenis] ? `<br><span class="flag wajah ${/tidak cocok|tidak terdeteksi/.test(r['wajah_flag_' + jenis]) ? 'bad' : ''}" title="${e(teksWajah(r, jenis))}">⚠ Cek wajah</span>`
+      ${/^absen tanpa foto/.test(r['wajah_flag_' + jenis] || '') ? `<br><span class="flag tanpa-foto" title="${e(r['wajah_flag_' + jenis])}">📵 Tanpa foto</span>`
+        : r['wajah_flag_' + jenis] ? `<br><span class="flag wajah ${/tidak cocok|tidak terdeteksi/.test(r['wajah_flag_' + jenis]) ? 'bad' : ''}" title="${e(teksWajah(r, jenis))}">⚠ Cek wajah</span>`
         : r['wajah_skor_' + jenis] !== null && r['wajah_skor_' + jenis] !== undefined ? `<br><span class="cocok" title="${e(teksWajah(r, jenis))}">✓ Wajah cocok</span>` : ''}</div></div>`;
   };
   shell('hari', `
@@ -170,14 +171,14 @@ async function halHari(tgl) {
       <div class="stat bad"><span class="n">${j.belum}</span><span>Belum absen</span></div>
     </div>
     <div class="card flush"><div class="table-wrap"><table class="list">
-      <thead><tr><th>Pegawai</th><th>Shift</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Keterangan</th><th></th></tr></thead>
+      <thead><tr><th>Pegawai</th><th>Shift</th><th>Status</th><th>Masuk</th><th>Keterangan</th><th></th></tr></thead>
       <tbody>${rows.map(({ p, r }) => `<tr>
         <td><div class="person">${fotoAcuan(p, d.foto) || `<span class="avatar sm">${e(p.nama.slice(0, 1).toUpperCase())}</span>`}<div><strong>${e(p.nama)}</strong></div></div></td>
         <td>${r && r.shift ? (([a, b]) => `<span class="badge shift-${r.shift === 'Malam' ? 'm' : r.shift === 'Penuh' ? 'p' : 's'}">${ikonShift(r.shift)} ${e(r.shift)}</span><br><small class="muted">${a}–${b}</small>`)(BG.jadwal(r, SH)) : '<span class="muted">–</span>'}</td>
         <td>${!r ? '<span class="badge bad">Belum absen</span>' : r.status !== 'Hadir' ? `<span class="badge info">${e(r.status)}</span>` : terlambat(r, SH, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Tepat waktu</span>'}</td>
-        <td>${sel(r, 'masuk', p)}</td><td>${sel(r, 'pulang', p)}</td>
+        <td>${sel(r, 'masuk', p)}</td>
         <td class="wrap">${e(r && r.keterangan)}</td>
-        <td><button class="btn small" data-edit="${p.id}">Ubah</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada pegawai. Tambahkan di menu <a href="#pegawai">Pegawai</a>.</td></tr>'}
+        <td><button class="btn small" data-edit="${p.id}">Ubah</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Belum ada pegawai. Tambahkan di menu <a href="#pegawai">Pegawai</a>.</td></tr>'}
       </tbody></table></div></div>`);
   document.getElementById('pilihTgl').onchange = ev => ev.target.value && halHari(ev.target.value);
   document.getElementById('btnSalin').onclick = async function () { try { await navigator.clipboard.writeText(linkPegawai()); this.textContent = 'Tersalin ✓'; } catch (x) {} };
@@ -197,8 +198,7 @@ function editAbsen(p, tgl, r, SH, selesai) {
     <p style="margin:0 0 1rem"><strong>${e(p.nama)}</strong><br><span class="muted">${e(tglIndo(tgl))}</span></p>
     <label>Status<select name="status">${STATUS.map(s => `<option ${(r.status || 'Hadir') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <label>Shift<select name="shift">${Object.entries(SH).map(([n, [a, b]]) => `<option value="${n}" ${(r.shift || 'Siang') === n ? 'selected' : ''}>Shift ${n} (${a}–${b})</option>`).join('')}</select></label>
-    <div class="grid2"><label>Jam masuk<input type="time" name="jam_masuk" value="${e(String(r.jam_masuk || '').slice(0, 5))}"></label>
-      <label>Jam pulang<input type="time" name="jam_pulang" value="${e(String(r.jam_pulang || '').slice(0, 5))}"></label></div>
+    <label>Jam masuk<input type="time" name="jam_masuk" value="${e(String(r.jam_masuk || '').slice(0, 5))}"></label>
     <p class="muted small">Shift dan jam hanya dipakai untuk status Hadir.</p>
     <label>Keterangan<input name="keterangan" maxlength="200" value="${e(r.keterangan)}"></label>
     <div class="row-between" style="margin:0"><button class="btn primary">Simpan</button>
@@ -234,7 +234,7 @@ function hitungRekap(d) {
   };
   const ringkas = {};
   for (const p of pegawai) {
-    const x = { Siang: 0, Malam: 0, hari_kerja: 0, hadir: 0, terlambat: 0, pulang_cepat: 0, tidak_pulang: 0, Izin: 0, Cuti: 0, 'Dinas Luar': 0, alpa: 0, menit: 0 };
+    const x = { Siang: 0, Malam: 0, hari_kerja: 0, hadir: 0, terlambat: 0, Izin: 0, Cuti: 0, 'Dinas Luar': 0, alpa: 0 };
     for (const t of tanggal) {
       const r = (absen[p.id] || {})[t];
       // Hari ini baru dihitung sebagai hari kerja bila pegawai sudah punya catatan (shift-nya bisa belum mulai).
@@ -243,9 +243,6 @@ function hitungRekap(d) {
         if (r.status === 'Hadir') {
           x.hadir++; hitungShift(x, r.shift);
           if (terlambat(r, SH, tol)) x.terlambat++;
-          if (pulangCepat(r, SH)) x.pulang_cepat++;
-          if (!r.jam_pulang && t < d.hari_ini) x.tidak_pulang++;
-          x.menit += durasi(r);
         } else x[r.status] = (x[r.status] || 0) + 1;
       } else if (kode(null, t, p) === 'A') x.alpa++;
     }
@@ -283,18 +280,18 @@ async function halRekap(bulan, tahun) {
       <div id="dlStatus" hidden><div class="progress"><div id="dlBar"></div></div><p class="muted small" id="dlTeks"></p></div>
     </div>
     <div class="card"><h2>Ringkasan per Pegawai</h2><div class="table-wrap"><table class="list rekap">
-      <thead><tr><th>No</th><th>Nama</th><th title="Hari kerja sampai hari ini">Hari Kerja</th><th>Hadir</th><th>☀️ Siang</th><th>🌙 Malam</th><th>Terlambat</th><th>Pulang Cepat</th><th>Izin</th><th>Cuti</th><th>Dinas Luar</th><th>Alpa</th><th>Total Jam Kerja</th><th>% Hadir</th></tr></thead>
+      <thead><tr><th>No</th><th>Nama</th><th title="Hari kerja sampai hari ini">Hari Kerja</th><th>Hadir</th><th>☀️ Siang</th><th>🌙 Malam</th><th>Terlambat</th><th>Izin</th><th>Cuti</th><th>Dinas Luar</th><th>Alpa</th><th>% Hadir</th></tr></thead>
       <tbody>${R.pegawai.map((p, i) => { const x = R.ringkas[p.id]; return `<tr class="${p.aktif ? '' : 'nonaktif'}"><td>${i + 1}</td><td>${e(p.nama)}</td>
-        <td>${x.hari_kerja}</td><td>${x.hadir}</td><td>${x.Siang}</td><td>${x.Malam}</td><td class="${x.terlambat ? 'txt-late' : ''}">${x.terlambat}</td><td>${x.pulang_cepat}</td>
-        <td>${x.Izin}</td><td>${x.Cuti}</td><td>${x['Dinas Luar']}</td><td class="${x.alpa ? 'txt-bad' : ''}">${x.alpa}</td><td>${fmtDurasi(x.menit)}</td><td>${x.persen}%</td></tr>`; }).join('')
-        || '<tr><td colspan="14" class="muted">Belum ada pegawai.</td></tr>'}</tbody></table></div></div>
+        <td>${x.hari_kerja}</td><td>${x.hadir}</td><td>${x.Siang}</td><td>${x.Malam}</td><td class="${x.terlambat ? 'txt-late' : ''}">${x.terlambat}</td>
+        <td>${x.Izin}</td><td>${x.Cuti}</td><td>${x['Dinas Luar']}</td><td class="${x.alpa ? 'txt-bad' : ''}">${x.alpa}</td><td>${x.persen}%</td></tr>`; }).join('')
+        || '<tr><td colspan="12" class="muted">Belum ada pegawai.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Kehadiran Harian</h2>
       <p class="muted small">H = Hadir · T = Terlambat · I = Izin · C = Cuti · DL = Dinas Luar · A = Alpa. Klik sel untuk mengubah.</p>
       <div class="table-wrap"><table class="matrix"><thead><tr><th class="sticky">Nama</th>
         ${R.tanggal.map(t => `<th class="${R.isHK(t) ? '' : 'libur'}" title="${e(tglIndo(t))}">${+t.slice(8)}</th>`).join('')}</tr></thead>
         <tbody>${R.pegawai.map(p => `<tr><td class="sticky">${e(p.nama)}</td>${R.tanggal.map(t => {
           const r = (R.absen[p.id] || {})[t], k = R.kode(r, t, p);
-          const ttl = r ? r.status + (r.jam_masuk ? ' ' + jamPendek(r.jam_masuk) + '–' + jamPendek(r.jam_pulang) : '') + (r.keterangan ? ' · ' + r.keterangan : '') : tglIndo(t);
+          const ttl = r ? r.status + (r.jam_masuk ? ' masuk ' + jamPendek(r.jam_masuk) : '') + (r.keterangan ? ' · ' + r.keterangan : '') : tglIndo(t);
           return `<td class="k-${k} ${R.isHK(t) ? '' : 'libur'}" title="${e(ttl)}"><button data-p="${p.id}" data-t="${t}">${k || '&nbsp;'}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>
     <div class="card danger-zone">
       <h2>${ikon('trash')} Hapus Rekap ${per}</h2>
@@ -424,14 +421,14 @@ function buatExcel(d) {
   const info = `Shift Siang ${R.SH.Siang[0]}–${R.SH.Siang[1]}, Shift Malam ${R.SH.Malam[0]}–${R.SH.Malam[1]}, *Shift Penuh Sabtu (${R.SH.Penuh[0]}–${R.SH.Penuh[1]}) dihitung di Siang dan Malam, toleransi ${R.tol} menit · Dicetak ${tglIndo(d.hari_ini)} ${d.jam.slice(0, 5)}`;
   const wb = XLSX.utils.book_new();
   // Sheet 1: Rekap
-  const kol = ['No', 'Nama', 'NIP', 'Hari Kerja', 'Hadir', 'Shift Siang*', 'Shift Malam*', 'Terlambat', 'Pulang Cepat', 'Tidak Absen Pulang', 'Izin', 'Cuti', 'Dinas Luar', 'Alpa', 'Total Jam Kerja', '% Kehadiran'];
+  const kol = ['No', 'Nama', 'NIP', 'Hari Kerja', 'Hadir', 'Shift Siang*', 'Shift Malam*', 'Terlambat', 'Izin', 'Cuti', 'Dinas Luar', 'Alpa', '% Kehadiran'];
   const a1 = [['REKAP ABSENSI PEGAWAI ' + BG.C.NAMA.toUpperCase()], ['Periode: ' + per], [info], [], kol];
   R.pegawai.forEach((p, i) => { const x = R.ringkas[p.id];
-    a1.push([i + 1, p.nama + (p.aktif ? '' : ' (nonaktif)'), p.nip || '', x.hari_kerja, x.hadir, x.Siang, x.Malam, x.terlambat, x.pulang_cepat, x.tidak_pulang, x.Izin, x.Cuti, x['Dinas Luar'], x.alpa, Math.round(x.menit / 60 * 100) / 100, x.persen]); });
-  a1.push([], ['Total Jam Kerja dalam satuan jam (desimal). % Kehadiran = (Hadir + Dinas Luar) / (Hari Kerja − Cuti).']);
+    a1.push([i + 1, p.nama + (p.aktif ? '' : ' (nonaktif)'), p.nip || '', x.hari_kerja, x.hadir, x.Siang, x.Malam, x.terlambat, x.Izin, x.Cuti, x['Dinas Luar'], x.alpa, x.persen]); });
+  a1.push([], ['% Kehadiran = (Hadir + Dinas Luar) / (Hari Kerja − Cuti). Absen pulang tidak dipakai sejak 16 Desember 2026.']);
   const ws1 = XLSX.utils.aoa_to_sheet(a1);
-  ws1['!cols'] = [5, 28, 18, 10, 8, 9, 9, 10, 10, 11, 7, 7, 9, 7, 12, 11].map(w => ({ wch: w }));
-  ws1['!merges'] = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: 15 } }));
+  ws1['!cols'] = [5, 28, 18, 10, 8, 9, 9, 10, 7, 7, 9, 7, 11].map(w => ({ wch: w }));
+  ws1['!merges'] = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: 12 } }));
   XLSX.utils.book_append_sheet(wb, ws1, 'Rekap');
   // Sheet 2: Kehadiran Harian
   const K = ['H', 'T', 'I', 'S', 'C', 'DL', 'A'];
@@ -449,19 +446,18 @@ function buatExcel(d) {
   XLSX.utils.book_append_sheet(wb, ws2, 'Kehadiran Harian');
   // Sheet 3: Detail
   const nama = Object.fromEntries(d.pegawai.map(p => [p.id, p.nama]));
-  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Jam Pulang', 'Durasi (jam)', 'Terlambat', 'Jarak Masuk (m)', 'Jarak Pulang (m)', 'Lokasi Masuk', 'Lokasi Pulang', 'Peringatan GPS', 'Cek Wajah', 'Foto Masuk', 'Foto Pulang', 'Keterangan']];
+  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Terlambat', 'Jarak Masuk (m)', 'Lokasi Masuk', 'Peringatan GPS', 'Cek Wajah / Tanpa Foto', 'Foto Masuk', 'Keterangan']];
   for (const r of d.absensi) {
     const [jm, jp] = r.shift ? BG.jadwal(r, R.SH) : ['', ''];
     a3.push([r.tanggal, HARI[tglObj(r.tanggal).getUTCDay()], nama[r.pegawai_id] || '-', r.status, r.shift || '', r.shift ? jm + '–' + jp : '',
-      jamPendek(r.jam_masuk), jamPendek(r.jam_pulang), Math.round(durasi(r) / 60 * 100) / 100, terlambat(r, R.SH, R.tol) ? 'Ya' : '',
-      r.jarak_masuk ?? '', r.jarak_pulang ?? '',
-      r.lat_masuk !== null && r.lat_masuk !== undefined ? linkMaps(r.lat_masuk, r.lng_masuk) : '', r.lat_pulang !== null && r.lat_pulang !== undefined ? linkMaps(r.lat_pulang, r.lng_pulang) : '',
-      [r.gps_flag_masuk, r.gps_flag_pulang].filter(Boolean).join(' | '),
-      [['Masuk', teksWajah(r, 'masuk')], ['Pulang', teksWajah(r, 'pulang')]].filter(x => x[1]).map(x => x[0] + ': ' + x[1]).join(' | '),
-      r.foto_masuk ? namaFoto(r, 'masuk', nama) : '', r.foto_pulang ? namaFoto(r, 'pulang', nama) : '', r.keterangan || '']);
+      jamPendek(r.jam_masuk), terlambat(r, R.SH, R.tol) ? 'Ya' : '',
+      r.jarak_masuk ?? '',
+      r.lat_masuk !== null && r.lat_masuk !== undefined ? linkMaps(r.lat_masuk, r.lng_masuk) : '',
+      r.gps_flag_masuk || '', teksWajah(r, 'masuk') || '',
+      r.foto_masuk ? namaFoto(r, 'masuk', nama) : '', r.keterangan || '']);
   }
   const ws3 = XLSX.utils.aoa_to_sheet(a3);
-  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 9, 10, 10, 30, 30, 22, 30, 34, 34, 30].map(w => ({ wch: w }));
+  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 30, 22, 30, 34, 30].map(w => ({ wch: w }));
   XLSX.utils.book_append_sheet(wb, ws3, 'Detail Absensi');
   return wb;
 }
@@ -748,9 +744,9 @@ async function halPengaturan() {
     </div>
     <div class="card"><h2>${ikon('clock')} Shift Kerja</h2>
       <span class="lbl-text">☀️ Shift Siang</span>
-      <div class="grid2"><label>Masuk<input type="time" name="siang_masuk" value="${e(s.siang_masuk)}" required></label><label>Pulang<input type="time" name="siang_pulang" value="${e(s.siang_pulang)}" required></label></div>
+      <div class="grid2"><label>Masuk<input type="time" name="siang_masuk" value="${e(s.siang_masuk)}" required></label><label>Selesai<input type="time" name="siang_pulang" value="${e(s.siang_pulang)}" required></label></div>
       <span class="lbl-text">🌙 Shift Malam</span>
-      <div class="grid2"><label>Masuk<input type="time" name="malam_masuk" value="${e(s.malam_masuk)}" required></label><label>Pulang<input type="time" name="malam_pulang" value="${e(s.malam_pulang)}" required></label></div>
+      <div class="grid2"><label>Masuk<input type="time" name="malam_masuk" value="${e(s.malam_masuk)}" required></label><label>Selesai<input type="time" name="malam_pulang" value="${e(s.malam_pulang)}" required></label></div>
       <label>Toleransi keterlambatan (menit)<input type="number" name="toleransi_menit" min="0" max="240" value="${e(s.toleransi_menit)}"></label>
       <label>Jatah cuti bulanan per pegawai (kali per bulan)<input type="number" name="jatah_libur" min="0" max="31" value="${e(s.jatah_libur || '2')}"></label>
       <p class="muted small">Pegawai menekan tombol "Cuti Bulanan" di HP-nya. Jatah tidak wajib diambil dan tidak menumpuk ke bulan berikutnya.</p>
@@ -758,7 +754,7 @@ async function halPengaturan() {
       <div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(x => `<label class="chip"><input type="checkbox" name="hari_kerja" value="${x}" ${hk.includes(x) ? 'checked' : ''}><span>${HARI[x]}</span></label>`).join('')}</div>
     </div>
     <div class="card" id="cardLaporan"><h2>📧 Laporan Mingguan via Email</h2>
-      <p class="muted small">Setiap <b>Senin pukul 08:00 WIB</b> setiap pegawai yang sudah mengisi email menerima laporan absen minggu lalu (Senin–Minggu): terlambat, tidak masuk, lupa absen pulang, dan pulang lebih awal.</p>
+      <p class="muted small">Setiap <b>Senin pukul 08:00 WIB</b> setiap pegawai yang sudah mengisi email menerima laporan absen minggu lalu (Senin–Minggu): terlambat dan tidak masuk.</p>
       ${sw('laporan_email', 'Kirim laporan mingguan otomatis')}
       <div id="lapStatus" class="muted small">Memeriksa email pengirim…</div>
       <div class="lap-aksi">

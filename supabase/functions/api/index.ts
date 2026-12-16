@@ -318,7 +318,6 @@ const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const tglPendek = (t: string) => `${+t.slice(8)} ${BULAN[+t.slice(5, 7) - 1]} ${t.slice(0, 4)}`;
 const selisihMenit = (dari: string, ke: string) => (menit(ke) - menit(dari) + 1440) % 1440;
-const durasiTeks = (m: number) => `${Math.floor(m / 60)} jam ${m % 60} menit`;
 // Senin–Minggu minggu lalu (dilihat dari tanggal hari ini, WIB).
 function mingguLalu(hariIni: string) {
   const seninIni = tambahHari(hariIni, -((hariDari(hariIni) + 6) % 7));
@@ -332,41 +331,35 @@ async function susunLaporan(p: any, s: Record<string, string>, awal: string, akh
   const tol = +(s.toleransi_menit || 0);
   const hk = String(s.hari_kerja || "0,1,2,3,4,5,6").split(",").map(Number);
   const mulai = String(p.created_at || "").slice(0, 10);
-  const n = { hadir: 0, telat: 0, telatMenit: 0, alpa: 0, lupa: 0, cepat: 0, lain: 0, menit: 0 };
-  const baris: { tgl: string; masuk: string; pulang: string; ket: string; warna: string }[] = [];
+  const n = { hadir: 0, telat: 0, telatMenit: 0, alpa: 0, lain: 0 };
+  const baris: { tgl: string; masuk: string; ket: string; warna: string }[] = [];
   for (let t = awal; t <= akhir; t = tambahHari(t, 1)) {
     const x = per[t];
-    let masuk = "–", pulang = "–", ket = "", warna = "#475569";
+    let masuk = "–", ket = "", warna = "#475569";
     if (x && x.status === "Hadir") {
       n.hadir++;
-      const [jm, jp] = x.jadwal_masuk ? [String(x.jadwal_masuk).slice(0, 5), String(x.jadwal_pulang).slice(0, 5)] : (sh[x.shift] || sh.Siang);
-      masuk = String(x.jam_masuk || "").slice(0, 5) || "–"; pulang = String(x.jam_pulang || "").slice(0, 5) || "–";
+      const jm = x.jadwal_masuk ? String(x.jadwal_masuk).slice(0, 5) : (sh[x.shift] || sh.Siang)[0];
+      masuk = String(x.jam_masuk || "").slice(0, 5) || "–";
       const cat: string[] = [];
       const d = x.jam_masuk ? selisihMenit(jm, x.jam_masuk) : 0;
       if (d > tol && d < 720) { n.telat++; n.telatMenit += d; cat.push(`Terlambat ${d} menit`); }
-      if (!x.jam_pulang) { n.lupa++; cat.push("Lupa absen pulang"); }
-      else {
-        const kerja = selisihMenit(x.jam_masuk, x.jam_pulang); n.menit += kerja;
-        if (kerja < selisihMenit(jm, jp) && selisihMenit(jm, x.jam_pulang) < 1200 && selisihMenit(jm, x.jam_pulang) < selisihMenit(jm, jp)) { n.cepat++; cat.push("Pulang lebih awal"); }
-      }
       ket = (x.shift ? `Shift ${x.shift}` : "Hadir") + (cat.length ? " · " + cat.join(" · ") : " · Tepat waktu");
       warna = cat.length ? "#b45309" : "#15803d";
-      if (cat.includes("Lupa absen pulang")) warna = "#b91c1c";
     } else if (x) {
       n.lain++; ket = x.status + (x.keterangan ? ` (${x.keterangan})` : ""); warna = "#1d4ed8";
     } else if (hk.includes(hariDari(t)) && t >= mulai) {
       n.alpa++; ket = "Tidak masuk / tidak absen"; warna = "#b91c1c";
     } else { ket = "Libur"; warna = "#94a3b8"; }
-    baris.push({ tgl: t, masuk, pulang, ket, warna });
+    baris.push({ tgl: t, masuk, ket, warna });
   }
   const nama = String(p.nama || "").trim();
   const panggil = nama.split(/\s+/)[0] ? nama.split(/\s+/)[0][0].toUpperCase() + nama.split(/\s+/)[0].slice(1) : "";
   const periode = `${tglPendek(awal)} – ${tglPendek(akhir)}`;
-  const masalah = n.telat + n.alpa + n.lupa;
+  const masalah = n.telat + n.alpa;
   const tempat = s.nama_instansi || s.lokasi_nama || "Batang Garing";
   const pembuka = masalah
-    ? `Berikut catatan absen kamu minggu lalu. Ada ${[n.telat ? `${n.telat}x terlambat` : "", n.alpa ? `${n.alpa} hari tidak masuk` : "", n.lupa ? `${n.lupa}x lupa absen pulang` : ""].filter(Boolean).join(", ")}. Yuk diperbaiki minggu ini ya.`
-    : "Mantap! Minggu lalu kamu tidak pernah terlambat, tidak bolos, dan selalu absen pulang. Terima kasih, pertahankan ya!";
+    ? `Berikut catatan absen kamu minggu lalu. Ada ${[n.telat ? `${n.telat}x terlambat` : "", n.alpa ? `${n.alpa} hari tidak masuk` : ""].filter(Boolean).join(", ")}. Yuk diperbaiki minggu ini ya.`
+    : "Mantap! Minggu lalu kamu tidak pernah terlambat dan tidak pernah bolos. Terima kasih, pertahankan ya!";
   const kotak = (v: number | string, l: string, c: string) => `<td width="25%" style="padding:10px 6px;text-align:center;background:#f8fafc;border-radius:10px"><div style="font-size:22px;font-weight:800;color:${c}">${v}</div><div style="font-size:12px;color:#64748b">${l}</div></td>`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4eeef;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
 <div style="max-width:560px;margin:0 auto;padding:20px 12px">
@@ -377,18 +370,18 @@ async function susunLaporan(p: any, s: Record<string, string>, awal: string, akh
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:20px 22px">
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5">${esc(pembuka)}</p>
 <table role="presentation" width="100%" cellspacing="6" style="border-collapse:separate;margin:0 -6px 12px"><tr>
-${kotak(n.hadir, "Hadir", "#15803d")}${kotak(n.telat, "Terlambat", n.telat ? "#b45309" : "#0f172a")}${kotak(n.alpa, "Tidak masuk", n.alpa ? "#b91c1c" : "#0f172a")}${kotak(n.lupa, "Lupa pulang", n.lupa ? "#b91c1c" : "#0f172a")}
+${kotak(n.hadir, "Hadir", "#15803d")}${kotak(n.telat, "Terlambat", n.telat ? "#b45309" : "#0f172a")}${kotak(n.alpa, "Tidak masuk", n.alpa ? "#b91c1c" : "#0f172a")}${kotak(n.lain, "Cuti/Izin", "#0f172a")}
 </tr></table>
 <table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px">
-<tr style="background:#f1f5f9;color:#475569"><th align="left" style="padding:8px">Hari</th><th align="left" style="padding:8px">Masuk</th><th align="left" style="padding:8px">Pulang</th><th align="left" style="padding:8px">Keterangan</th></tr>
-${baris.map((b) => `<tr style="border-top:1px solid #e2e8f0"><td style="padding:8px;white-space:nowrap">${HARI[hariDari(b.tgl)]}<br><span style="color:#94a3b8;font-size:12px">${tglPendek(b.tgl)}</span></td><td style="padding:8px">${b.masuk}</td><td style="padding:8px">${b.pulang}</td><td style="padding:8px;color:${b.warna};font-weight:600">${esc(b.ket)}</td></tr>`).join("")}
+<tr style="background:#f1f5f9;color:#475569"><th align="left" style="padding:8px">Hari</th><th align="left" style="padding:8px">Masuk</th><th align="left" style="padding:8px">Keterangan</th></tr>
+${baris.map((b) => `<tr style="border-top:1px solid #e2e8f0"><td style="padding:8px;white-space:nowrap">${HARI[hariDari(b.tgl)]}<br><span style="color:#94a3b8;font-size:12px">${tglPendek(b.tgl)}</span></td><td style="padding:8px">${b.masuk}</td><td style="padding:8px;color:${b.warna};font-weight:600">${esc(b.ket)}</td></tr>`).join("")}
 </table>
-<p style="margin:16px 0 0;font-size:13px;color:#64748b">Total jam kerja tercatat: <b>${durasiTeks(n.menit)}</b>${n.telat ? ` · total terlambat ${n.telatMenit} menit` : ""}.</p>
+${n.telat ? `<p style="margin:16px 0 0;font-size:13px;color:#64748b">Total terlambat minggu lalu: <b>${n.telatMenit} menit</b>.</p>` : ""}
 <p style="margin:12px 0 0;font-size:13px;color:#64748b">Kalau ada yang tidak sesuai (misalnya sudah absen tapi tercatat tidak masuk), hubungi admin ${esc(tempat)}.</p>
 </div><p style="text-align:center;font-size:11px;color:#94a3b8;margin:12px 0">Email ini dikirim otomatis setiap Senin oleh sistem absen ${esc(tempat)}.</p></div></body></html>`;
   const text = [`Halo ${panggil},`, `Laporan absen ${tempat} ${periode}.`, pembuka, "",
-    ...baris.map((b) => `${HARI[hariDari(b.tgl)]} ${tglPendek(b.tgl)}: masuk ${b.masuk}, pulang ${b.pulang} - ${b.ket}`), "",
-    `Hadir ${n.hadir}, terlambat ${n.telat}, tidak masuk ${n.alpa}, lupa absen pulang ${n.lupa}. Total jam kerja ${durasiTeks(n.menit)}.`].join("\n");
+    ...baris.map((b) => `${HARI[hariDari(b.tgl)]} ${tglPendek(b.tgl)}: masuk ${b.masuk} - ${b.ket}`), "",
+    `Hadir ${n.hadir}, terlambat ${n.telat}, tidak masuk ${n.alpa}, cuti/izin ${n.lain}.`].join("\n");
   return { subjek: `Laporan Absen Mingguan ${periode} · ${tempat}`, html, text, ringkas: n, periode };
 }
 
@@ -434,27 +427,11 @@ async function cutiTerpakai(pid: number, ym: string) {
   return count ?? 0;
 }
 
-// Sampai jam berapa absen pulang dini hari masih dicatat ke shift malam kemarin:
-// jam pulang malam + 6 jam (00:00 -> 06:00), tetapi tidak melewati 1 jam sebelum jam masuk Siang.
-// Dulu batasnya jam masuk Siang (10:00), sehingga pegawai yang lupa absen pulang malam dan datang
-// lebih awal untuk shift Siang tidak bisa absen masuk.
-function batasPulangMalam(s: Record<string, string>) {
-  const siang = menit(s.siang_masuk || "10:00"), mp = menit(s.malam_pulang || "00:00");
-  let b = Math.min(siang - 60, (mp < siang ? mp : 0) + 360);
-  if (b < 60) b = Math.max(60, siang - 30);
-  return String(Math.floor(b / 60)).padStart(2, "0") + ":" + String(b % 60).padStart(2, "0");
-}
-
-// Absen hari ini (termasuk shift malam yang belum absen pulang dari kemarin)
-async function absenAktif(pid: number, s: Record<string, string>) {
+// Absen hari ini. Absen pulang dihapus (16 Des 2026): staf cukup absen masuk satu kali per hari.
+async function absenAktif(pid: number, _s: Record<string, string>) {
   const n = sekarang();
   const hariIni = await q(db.from("absensi").select("*").eq("pegawai_id", pid).eq("tanggal", n.tgl).maybeSingle());
-  if (hariIni) return { absen: hariIni, hariIni };
-  if (n.jam.slice(0, 5) < batasPulangMalam(s)) {
-    const k = await q(db.from("absensi").select("*").eq("pegawai_id", pid).eq("tanggal", kemarin(n.tgl)).maybeSingle());
-    if (k && k.status === "Hadir" && !k.jam_pulang && (k.shift === "Malam" || k.shift === "Penuh")) return { absen: k, hariIni: null };
-  }
-  return { absen: null, hariIni: null };
+  return { absen: hariIni, hariIni };
 }
 
 // ---------- aksi ----------
@@ -642,8 +619,13 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const n = sekarang();
     const { absen } = await absenAktif(p.id, s);
     const aksi = b.aksi;
-    const boleh = (aksi === "masuk" && !absen) || (aksi === "pulang" && absen && absen.status === "Hadir" && !absen.jam_pulang);
-    if (!boleh) gagal("Absen tidak dapat diproses. Muat ulang halaman.");
+    if (aksi !== "masuk") gagal("Absen pulang sudah tidak dipakai. Cukup absen masuk saja. Muat ulang halaman.");
+    if (absen) gagal("Hari ini Anda sudah absen. Muat ulang halaman.");
+    // Alternatif bila foto tidak bisa diambil (kamera rusak / tidak bisa dibuka): absen tetap tercatat dengan
+    // lokasi GPS dan alasan, lalu ditandai "tanpa foto" untuk diperiksa admin.
+    const tanpaFoto = b.tanpa_foto === true;
+    const alasanTF = teks(b.alasan_tanpa_foto, 100);
+    if (tanpaFoto && alasanTF.length < 3) gagal("Pilih alasan kenapa foto tidak bisa diambil.");
     // Perangkat / browser apa pun diterima. Temuan perangkat tak biasa hanya ditandai untuk admin.
     const flag = [teks(b.gps_flag), teks(b.blok, 160) ? "perangkat: " + teks(b.blok, 160) : "", dariHp(c.ua, !!b.touch) ? "" : "absen dari laptop/PC"]
       .filter(Boolean).join("; ").slice(0, 300) || null;
@@ -660,8 +642,13 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       if (jarak! - longgar > +s.lokasi_radius) gagal(`Anda berada ${Math.round(jarak!)} m dari ${s.lokasi_nama}. Absen hanya bisa dalam radius ${s.lokasi_radius} m. Jika Anda sudah di lokasi, nyalakan GPS akurasi tinggi lalu tunggu beberapa detik.`);
       if (jarak! > +s.lokasi_radius) gpsLonggar = `di luar radius ${Math.round(jarak!)} m (GPS ±${Math.round(akurasi ?? 0)} m)`;
     }
-    const foto = await simpanJpeg(b.foto, `${n.ym}/${n.tgl.replace(/-/g, "")}_${n.jam.replace(/:/g, "")}_${p.id}_${aksi}_${acak(3)}.jpg`);
-    if (!foto && s.wajib_foto === "1") gagal("Foto wajib diambil sebelum absen.");
+    // Tanpa foto, lokasi GPS menjadi satu-satunya bukti kehadiran: wajib terbaca dan berada di area cafe.
+    if (tanpaFoto && diatur) {
+      if (jarak === null) gagal("Absen tanpa foto wajib membaca lokasi GPS. Aktifkan GPS dan izinkan akses lokasi.");
+      if (jarak! - Math.min(Math.max(akurasi ?? 0, 0), 50) > +s.lokasi_radius) gagal(`Absen tanpa foto hanya bisa di ${s.lokasi_nama} (radius ${s.lokasi_radius} m). Anda berada ${Math.round(jarak!)} m dari lokasi.`);
+    }
+    const foto = tanpaFoto ? null : await simpanJpeg(b.foto, `${n.ym}/${n.tgl.replace(/-/g, "")}_${n.jam.replace(/:/g, "")}_${p.id}_${aksi}_${acak(3)}.jpg`);
+    if (!foto && s.wajib_foto === "1" && !tanpaFoto) gagal("Foto wajib diambil sebelum absen. Jika kamera tidak bisa dipakai, pilih \"Absen tanpa foto\".");
 
     // Verifikasi wajah: tidak menolak absen, hanya menandai untuk diperiksa admin.
     let wSkor: number | null = null, wFlag: string | null = null, wPesan = "";
@@ -685,25 +672,20 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         }
       }
     }
-    const ket = teks(b.keterangan);
-    if (aksi === "masuk") {
-      const sh = shiftPegawai(s, p, n.tgl);
-      if (!sh[b.shift]) gagal("Pilih shift terlebih dahulu. Muat ulang halaman bila pilihan shift berubah.");
-      await q(db.from("absensi").insert({
-        pegawai_id: p.id, tanggal: n.tgl, status: "Hadir", jam_masuk: n.jam, keterangan: ket, ip_masuk: c.ip, foto_masuk: foto,
-        lat_masuk: lat, lng_masuk: lng, akurasi_masuk: akurasi, jarak_masuk: jarak, gps_flag_masuk: flagAkhir(),
-        shift: b.shift, jadwal_masuk: sh[b.shift][0], jadwal_pulang: sh[b.shift][1],
-        wajah_skor_masuk: wSkor, wajah_flag_masuk: wFlag,
-      }));
-      return { pesan: `Absen masuk shift ${b.shift} tercatat pukul ${n.jam.slice(0, 5)}. Selamat bekerja!` + wPesan, peringatan: !!wPesan };
+    if (tanpaFoto) {
+      wFlag = "absen tanpa foto: " + alasanTF;
+      wPesan = " Absen tanpa foto tercatat dan ditandai untuk diperiksa admin.";
     }
-    const ketBaru = [absen.keterangan, ket].filter(Boolean).join(" | ");
-    await q(db.from("absensi").update({
-      jam_pulang: n.jam, ip_pulang: c.ip, keterangan: ketBaru, foto_pulang: foto,
-      lat_pulang: lat, lng_pulang: lng, akurasi_pulang: akurasi, jarak_pulang: jarak, gps_flag_pulang: flagAkhir(),
-      wajah_skor_pulang: wSkor, wajah_flag_pulang: wFlag,
-    }).eq("id", absen.id));
-    return { pesan: `Absen pulang tercatat pukul ${n.jam.slice(0, 5)}. Terima kasih, hati-hati di jalan!` + wPesan, peringatan: !!wPesan };
+    const ket = teks(b.keterangan);
+    const sh = shiftPegawai(s, p, n.tgl);
+    if (!sh[b.shift]) gagal("Pilih shift terlebih dahulu. Muat ulang halaman bila pilihan shift berubah.");
+    await q(db.from("absensi").insert({
+      pegawai_id: p.id, tanggal: n.tgl, status: "Hadir", jam_masuk: n.jam, keterangan: ket, ip_masuk: c.ip, foto_masuk: foto,
+      lat_masuk: lat, lng_masuk: lng, akurasi_masuk: akurasi, jarak_masuk: jarak, gps_flag_masuk: flagAkhir(),
+      shift: b.shift, jadwal_masuk: sh[b.shift][0], jadwal_pulang: sh[b.shift][1],
+      wajah_skor_masuk: wSkor, wajah_flag_masuk: wFlag,
+    }));
+    return { pesan: `Absen masuk shift ${b.shift} tercatat pukul ${n.jam.slice(0, 5)}. Selamat bekerja!` + wPesan, peringatan: !!wPesan };
   },
 
   // Pegawai hanya bisa mengajukan cuti. Izin sakit tidak ada di aplikasi (hanya diberikan langsung oleh owner).
@@ -850,7 +832,9 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const s = await pengaturan();
     const sh = daftarShift(s) as Record<string, string[]>;
     const hadir = status === "Hadir";
-    const masuk = hadir ? norm(b.jam_masuk) : null, pulang = hadir ? norm(b.jam_pulang) : null;
+    const masuk = hadir ? norm(b.jam_masuk) : null;
+    // Absen pulang sudah tidak dipakai: bila form tidak mengirim jam pulang, jam pulang lama dibiarkan.
+    const pulang = !hadir ? null : b.jam_pulang === undefined ? undefined : norm(b.jam_pulang);
     if (hadir && !masuk) gagal("Jam masuk wajib diisi untuk status Hadir.");
     const shift = hadir && sh[b.shift] ? b.shift : null;
     await q(db.from("absensi").upsert({
