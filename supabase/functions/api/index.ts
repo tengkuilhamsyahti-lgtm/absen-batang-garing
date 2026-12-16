@@ -209,13 +209,17 @@ const simpanKtp = (dataUrl: unknown, pid: number) => simpanJpeg(dataUrl, `ktp/${
 // ---------- kontrak kerja digital ----------
 const kontrakDibuka = (s: Record<string, string>, tgl: string) => s.kontrak_buka === "1" && tgl >= (s.kontrak_mulai || "2000-01-01");
 const periodeKontrak = (s: Record<string, string>) => teks(s.kontrak_periode, 40) || sekarang().tgl.slice(0, 4);
-function nilaiKontrak(p: any, s: Record<string, string>, tgl: string): Record<string, string> {
+// Nama & alamat usaha untuk kop dan isi kontrak.
+const namaUsaha = (s: Record<string, string>) => teks(s.kontrak_usaha, 80) || "Batang Garing Coffee";
+const alamatUsaha = (s: Record<string, string>) => teks(s.kontrak_alamat_usaha, 200);
+// baru = staf baru yang menandatangani saat pendaftaran: kontrak berlaku sejak tanggal pendaftaran.
+function nilaiKontrak(p: any, s: Record<string, string>, tgl: string, baru = false): Record<string, string> {
   const sh = daftarShift(s) as Record<string, string[]>;
-  const tempat = s.nama_instansi || s.lokasi_nama || "Batang Garing";
-  const mulai = s.kontrak_mulai || tgl;
+  const tempat = namaUsaha(s);
+  const mulai = baru ? tgl : (s.kontrak_mulai || tgl);
   const selesai = new Date(mulai + "T00:00:00Z"); selesai.setUTCFullYear(selesai.getUTCFullYear() + 1);
   return {
-    tanggal: hariTglPanjang(tgl), tempat, pemilik: s.kontrak_pemilik || "Pemilik " + tempat, periode: periodeKontrak(s),
+    tanggal: hariTglPanjang(tgl), tempat, alamat_usaha: alamatUsaha(s) || "-", pemilik: s.kontrak_pemilik || "Pemilik " + tempat, periode: periodeKontrak(s),
     nama: p.nama, id_staf: p.id_staf || "(diberikan setelah kontrak disetujui)", nik: p.nik,
     ttl: `${p.tempat_lahir || "-"}, ${tglPanjang(p.tgl_lahir || "")}`, jenis_kelamin: p.jenis_kelamin === "L" ? "Laki-laki" : p.jenis_kelamin === "P" ? "Perempuan" : "-", alamat: p.alamat, no_hp: p.no_hp, email: p.email, bank: p.nama_bank, rekening: p.no_rekening,
     jabatan: p.jabatan || "Staf", gaji: p.gaji || "sesuai kesepakatan dengan PIHAK PERTAMA",
@@ -224,10 +228,10 @@ function nilaiKontrak(p: any, s: Record<string, string>, tgl: string): Record<st
     jatah_libur: String(+(s.jatah_libur || 2)), toleransi: String(+(s.toleransi_menit || 0)),
   };
 }
-function teksKontrak(p: any, s: Record<string, string>, tgl: string) {
-  const v = nilaiKontrak(p, s, tgl);
+function teksKontrak(p: any, s: Record<string, string>, tgl: string, baru = false) {
+  const v = nilaiKontrak(p, s, tgl, baru);
   return {
-    judul: teks(s.kontrak_judul, 80) || "PERJANJIAN KERJA", periode: v.periode, tempat: v.tempat, pemilik: v.pemilik,
+    judul: teks(s.kontrak_judul, 80) || "PERJANJIAN KERJA", periode: v.periode, tempat: v.tempat, alamat_usaha: alamatUsaha(s), pemilik: v.pemilik,
     kontrak: isiTemplate(s.kontrak_teks?.trim() ? s.kontrak_teks : KONTRAK_DEFAULT, v),
     peraturan: isiTemplate(s.peraturan_teks?.trim() ? s.peraturan_teks : PERATURAN_DEFAULT, v),
   };
@@ -267,14 +271,14 @@ function wib(iso: string) {
 async function pdfDariKontrak(k: any, s: Record<string, string>) {
   const d = k.data || {}, ws = wib(k.disetujui_at);
   const kodeS = (await sha256(`staf|${k.id}|${k.pegawai_id}|${k.disetujui_at}|${d.kontrak}|${d.peraturan}`)).slice(0, 16).toUpperCase();
-  const tempat = d.tempat || s.nama_instansi || "Batang Garing", pemilik = s.kontrak_pemilik || d.pemilik || "Pemilik " + tempat;
+  const tempat = d.tempat || namaUsaha(s), pemilik = s.kontrak_pemilik || d.pemilik || "Pemilik " + tempat;
   let tt1 = null;
   if (k.owner_setuju_at) {
     const wo = wib(k.owner_setuju_at);
     tt1 = { nama: pemilik, waktu: `${tglPanjang(wo.tgl)} ${wo.jam} WIB`, kode: (await sha256(`owner|${k.id}|${k.owner_setuju_at}|${kodeS}`)).slice(0, 16).toUpperCase() };
   }
   return await buatPdfKontrak({
-    tempat, judul: d.judul || "PERJANJIAN KERJA", periode: k.periode, kontrak: d.kontrak || "", peraturan: d.peraturan || "", pemilik,
+    tempat, alamatUsaha: d.alamat_usaha ?? alamatUsaha(s), judul: d.judul || "PERJANJIAN KERJA", periode: k.periode, kontrak: d.kontrak || "", peraturan: d.peraturan || "", pemilik,
     nama: d.nama || "", tanggal: tglPanjang(ws.tgl), waktu: ws.jam, id: `BG-${k.periode}-${String(k.id).padStart(4, "0")}`, ip: k.ip || "",
     tt1, tt2: { nama: `${d.nama}${d.id_staf ? " (" + d.id_staf + ")" : ""}`, waktu: `${tglPanjang(ws.tgl)} ${ws.jam} WIB`, kode: kodeS },
     logo: await logoPng(),
@@ -286,6 +290,21 @@ async function simpanPdfKontrak(k: any, pdf: Uint8Array) {
   if (up.error) gagal("PDF kontrak gagal disimpan. Coba lagi.");
   if (k.file_pdf) await db.storage.from("dokumen").remove([k.file_pdf]);
   return path;
+}
+// Staf menandatangani kontrak secara elektronik: ID Staf diberikan, kontrak + PDF diarsipkan, menunggu persetujuan pemilik.
+async function tandatanganiKontrak(p: any, s: Record<string, string>, c: { ip: string; ua: string }, baru = false) {
+  const n = sekarang(), per = periodeKontrak(s);
+  p.id_staf = await q(db.rpc("beri_id_staf", { p_id: p.id }));
+  const T = teksKontrak(p, s, n.tgl, baru);
+  const baris = await q(db.from("kontrak").insert({
+    pegawai_id: p.id, periode: per, email: p.email, ip: c.ip, ua: c.ua, email_status: "menunggu",
+    data: { id_staf: p.id_staf, nama: p.nama, nik: p.nik, tempat_lahir: p.tempat_lahir, tgl_lahir: p.tgl_lahir, jenis_kelamin: p.jenis_kelamin, alamat: p.alamat, no_hp: p.no_hp, email: p.email, nama_bank: p.nama_bank, no_rekening: p.no_rekening, jabatan: p.jabatan, gaji: p.gaji, sesuai_ktp: true, saat_daftar: baru, tempat: T.tempat, alamat_usaha: T.alamat_usaha, pemilik: T.pemilik, judul: T.judul, kontrak: T.kontrak, peraturan: T.peraturan },
+  }).select().single());
+  try {
+    const path = await simpanPdfKontrak(baris, await pdfDariKontrak(baris, s));
+    await q(db.from("kontrak").update({ file_pdf: path }).eq("id", baris.id));
+  } catch (e) { await db.from("kontrak").delete().eq("id", baris.id); throw e; }
+  return p.id_staf as string;
 }
 async function pdfKontrakDariBaris(k: any) {
   const { data } = await db.storage.from("dokumen").download(k.file_pdf);
@@ -444,7 +463,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
   async info() {
     const s = await pengaturan();
     const { count } = await db.from("admin_akun").select("*", { count: "exact", head: true });
-    return { serverMs: Date.now(), tz: TZ, nama: s.nama_instansi, daftar_buka: s.daftar_buka === "1", wajah_cek: cekWajahAktif(s), admin_ada: (count ?? 0) > 0 };
+    return { serverMs: Date.now(), tz: TZ, nama: s.nama_instansi, daftar_buka: s.daftar_buka === "1", kontrak_daftar: s.kontrak_buka === "1", wajah_cek: cekWajahAktif(s), admin_ada: (count ?? 0) > 0 };
   },
 
   async daftar(b, c) {
@@ -457,6 +476,9 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     if (b.email !== undefined && !email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
     const h = typeof b.device === "string" && /^[a-f0-9]{48}$/.test(b.device) ? await sha256(b.device) : null;
     const dd = await bacaDataDiri(b, null, false);
+    // Kontrak kerja menjadi tahap kedua pendaftaran: akun baru selesai setelah staf menyetujui kontrak.
+    const wajibKontrak = s.kontrak_buka === "1";
+    if (wajibKontrak && b.setuju_kontrak !== true) gagal("Baca dan setujui kontrak kerja terlebih dahulu.");
     const wajah = vektorWajah(b.wajah);
     if (cekWajahAktif(s)) {
       if (!b.setuju_wajah) gagal("Centang persetujuan penyimpanan foto wajah.");
@@ -474,7 +496,12 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       const fw = await simpanJpeg(b.foto_wajah, `wajah/${p.id}_${acak(4)}.jpg`, 1024 * 1024).catch(() => null);
       if (fw) await q(db.from("pegawai").update({ foto_wajah: fw }).eq("id", p.id));
     }
-    return { kode, nama, otomatis, token: otomatis ? await buatSesi("pegawai", p.id) : null };
+    let id_staf: string | null = null;
+    if (wajibKontrak) {
+      try { id_staf = await tandatanganiKontrak(p, s, c, true); }
+      catch (e) { console.error("kontrak saat daftar gagal", e); }
+    }
+    return { kode, nama, otomatis, id_staf, email, token: otomatis ? await buatSesi("pegawai", p.id) : null };
   },
 
   async login_kode(b, c) {
@@ -555,6 +582,20 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     return { nama: p.nama, id_staf: p.id_staf || "", email: p.email || "", no_hp: p.no_hp || "", nik: p.nik || "", tempat_lahir: p.tempat_lahir || "", tgl_lahir: p.tgl_lahir || "", jenis_kelamin: p.jenis_kelamin || "", alamat: p.alamat || "", nama_bank: p.nama_bank || "", no_rekening: p.no_rekening || "", ada_ktp: !!p.foto_ktp };
   },
 
+  // Pratinjau kontrak untuk calon staf (tahap kedua pendaftaran), diisi dari data tahap pertama. Belum menyimpan apa pun.
+  async kontrak_pratinjau_daftar(b) {
+    const s = await pengaturan();
+    if (s.daftar_buka !== "1") gagal("Pendaftaran sedang ditutup. Hubungi admin.");
+    if (s.kontrak_buka !== "1") return { wajib: false };
+    const nama = teks(b.nama, 80), hp = String(b.no_hp ?? "").replace(/[^0-9+]/g, "");
+    if (nama.length < 3) gagal("Isi nama lengkap sesuai KTP.");
+    if (!/^(\+62|62|0)8\d{7,12}$/.test(hp)) gagal("Nomor HP/WhatsApp tidak valid. Contoh: 081234567890");
+    const email = cekEmail(b.email);
+    if (!email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
+    const dd = await bacaDataDiri(b, null, true);
+    return { wajib: true, ...teksKontrak({ nama, no_hp: hp, email, ...dd }, s, sekarang().tgl, true) };
+  },
+
   async kontrak_pratinjau(b, c) {
     const p = await pegawaiDariSesi(b, c.ua);
     if (!dataLengkap(p)) gagal("Lengkapi data diri terlebih dahulu.");
@@ -573,16 +614,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const per = periodeKontrak(s);
     const ada = await q(db.from("kontrak").select("id").eq("pegawai_id", p.id).eq("periode", per).maybeSingle());
     if (ada) gagal("Kontrak periode ini sudah Anda setujui.");
-    p.id_staf = await q(db.rpc("beri_id_staf", { p_id: p.id }));
-    const T = teksKontrak(p, s, n.tgl);
-    const baris = await q(db.from("kontrak").insert({
-      pegawai_id: p.id, periode: per, email: p.email, ip: c.ip, ua: c.ua, email_status: "menunggu",
-      data: { id_staf: p.id_staf, nama: p.nama, nik: p.nik, tempat_lahir: p.tempat_lahir, tgl_lahir: p.tgl_lahir, jenis_kelamin: p.jenis_kelamin, alamat: p.alamat, no_hp: p.no_hp, email: p.email, nama_bank: p.nama_bank, no_rekening: p.no_rekening, jabatan: p.jabatan, gaji: p.gaji, sesuai_ktp: true, tempat: T.tempat, pemilik: T.pemilik, judul: T.judul, kontrak: T.kontrak, peraturan: T.peraturan },
-    }).select().single());
-    try {
-      const path = await simpanPdfKontrak(baris, await pdfDariKontrak(baris, s));
-      await q(db.from("kontrak").update({ file_pdf: path }).eq("id", baris.id));
-    } catch (e) { await db.from("kontrak").delete().eq("id", baris.id); throw e; }
+    await tandatanganiKontrak(p, s, c);
     return {
       pesan: `Kontrak sudah kamu tanda tangani secara elektronik pada ${tglPanjang(n.tgl)} pukul ${n.jam.slice(0, 5)} WIB. Kontrak sedang menunggu persetujuan pemilik.`,
       email: p.email, terkirim: false, id_staf: p.id_staf,
@@ -884,6 +916,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       case "pengaturan":
         return {
           buka: s.kontrak_buka === "1", mulai: s.kontrak_mulai || "", selesai: s.kontrak_selesai || "", periode: periodeKontrak(s), pemilik: s.kontrak_pemilik || "",
+          usaha: namaUsaha(s), alamat_usaha: alamatUsaha(s),
           judul: s.kontrak_judul || "PERJANJIAN KERJA", kontrak: s.kontrak_teks?.trim() ? s.kontrak_teks : KONTRAK_DEFAULT,
           peraturan: s.peraturan_teks?.trim() ? s.peraturan_teks : PERATURAN_DEFAULT, email_siap: !!pengirim(),
         };
@@ -893,7 +926,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         if (!tgl(v.mulai)) gagal("Isi tanggal mulai daftar ulang.");
         const out: Record<string, string> = {
           kontrak_buka: v.buka ? "1" : "0", kontrak_mulai: tgl(v.mulai), kontrak_selesai: tgl(v.selesai), kontrak_periode: teks(v.periode, 40) || "2027",
-          kontrak_pemilik: teks(v.pemilik, 80), kontrak_judul: teks(v.judul, 80) || "PERJANJIAN KERJA",
+          kontrak_pemilik: teks(v.pemilik, 80), kontrak_usaha: teks(v.usaha, 80) || "Batang Garing Coffee", kontrak_alamat_usaha: teks(v.alamat_usaha, 200), kontrak_judul: teks(v.judul, 80) || "PERJANJIAN KERJA",
           kontrak_teks: String(v.kontrak ?? "").slice(0, 20000), peraturan_teks: String(v.peraturan ?? "").slice(0, 20000),
         };
         if (out.kontrak_teks.trim() === KONTRAK_DEFAULT) out.kontrak_teks = "";
@@ -906,7 +939,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const p = await q(db.from("pegawai").select("*").eq("id", +b.pegawai_id).maybeSingle());
         if (!p) gagal("Pilih pegawai untuk contoh.");
         const n = sekarang(), T = teksKontrak(p, s, n.tgl);
-        const pdf = await buatPdfKontrak({ ...T, nama: p.nama, tanggal: tglPanjang(n.tgl), waktu: n.jam.slice(0, 5), id: "CONTOH", logo: await logoPng(), contoh: true });
+        const pdf = await buatPdfKontrak({ ...T, alamatUsaha: T.alamat_usaha, nama: p.nama, tanggal: tglPanjang(n.tgl), waktu: n.jam.slice(0, 5), id: "CONTOH", logo: await logoPng(), contoh: true });
         let bin = ""; for (let i = 0; i < pdf.length; i += 0x8000) bin += String.fromCharCode(...pdf.subarray(i, i + 0x8000));
         return { pdf: "data:application/pdf;base64," + btoa(bin), nama: "CONTOH-" + namaFileKontrak(p.nama, T.periode) };
       }

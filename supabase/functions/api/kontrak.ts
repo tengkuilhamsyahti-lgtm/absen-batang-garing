@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 
 export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan di bawah ini:
 
-1. {pemilik}, selaku pemilik {tempat}, selanjutnya disebut PIHAK PERTAMA.
+1. {pemilik}, selaku pemilik {tempat}, beralamat di {alamat_usaha}, selanjutnya disebut PIHAK PERTAMA.
 
 2. Nama: {nama}
    ID Staf: {id_staf}
@@ -65,7 +65,7 @@ export const isiTemplate = (t: string, v: Record<string, string>) =>
 
 export type TtdElektronik = { nama: string; waktu: string; kode: string };
 export type DataPdf = {
-  tempat: string; judul: string; periode: string; kontrak: string; peraturan: string;
+  tempat: string; alamatUsaha?: string; judul: string; periode: string; kontrak: string; peraturan: string;
   pemilik: string; nama: string; tanggal: string; waktu: string; id: string; ip?: string;
   // Tanda tangan elektronik: tt1 = PIHAK PERTAMA (pemilik), tt2 = PIHAK KEDUA (staf). Null = belum.
   tt1?: TtdElektronik | null; tt2?: TtdElektronik | null; logo?: Uint8Array | null; contoh?: boolean;
@@ -107,15 +107,20 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
     }
     y -= o.jarak ?? 0;
   };
-  // Kepala
+  // Kop: logo, nama usaha (huruf besar), alamat usaha.
+  const yKop = y;
   if (d.logo) {
-    try { const img = await pdf.embedPng(d.logo); const s = 46 / img.height; page.drawImage(img, { x: M, y: y - 46, width: img.width * s, height: 46 }); } catch (_) { /* logo opsional */ }
+    try { const img = await pdf.embedPng(d.logo); const s = 54 / img.height; page.drawImage(img, { x: M, y: yKop - 54, width: img.width * s, height: 54 }); } catch (_) { /* logo opsional */ }
   }
-  page.drawText(bersih(d.tempat), { x: M + 58, y: y - 20, size: 14, font: bold, color: hijau });
-  page.drawText(bersih("Dokumen kontrak kerja elektronik"), { x: M + 58, y: y - 36, size: 9, font: reg, color: abu });
-  y -= 60;
-  page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: hijau });
-  y -= 22;
+  const xKop = M + 66, lKop = W - M - xKop;
+  page.drawText(bersih(d.tempat.toUpperCase()), { x: xKop, y: yKop - 18, size: 16, font: bold, color: hijau });
+  let yA = yKop - 33;
+  for (const ln of (d.alamatUsaha ? bungkus(d.alamatUsaha, reg, 9, lKop) : []).slice(0, 2)) { page.drawText(ln, { x: xKop, y: yA, size: 9, font: reg, color: hitam }); yA -= 12; }
+  page.drawText(bersih("Dokumen kontrak kerja elektronik"), { x: xKop, y: yA, size: 8, font: reg, color: abu });
+  y = Math.min(yKop - 62, yA - 10);
+  page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1.5, color: hijau });
+  page.drawLine({ start: { x: M, y: y - 3 }, end: { x: W - M, y: y - 3 }, thickness: 0.5, color: hijau });
+  y -= 24;
   if (d.contoh) tulis("CONTOH - BELUM DISETUJUI", { f: bold, size: 11, warna: rgb(0.72, 0.1, 0.1), tengah: true, jarak: 4 });
   tulis(d.judul.toUpperCase(), { f: bold, size: 15, tengah: true });
   tulis("Periode " + d.periode, { size: 10, warna: abu, tengah: true, jarak: 12 });
@@ -154,7 +159,7 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   // Kaki halaman
   const hal = pdf.getPages();
   hal.forEach((p, i) => {
-    const t = bersih(`No. ${d.id} · ${d.tempat} · staf setuju ${d.tanggal} ${d.waktu} WIB${d.ip ? " · IP " + d.ip : ""} · Hal. ${i + 1}/${hal.length}`);
+    const t = bersih(`No. ${d.id} · ${d.tempat.toUpperCase()} · staf setuju ${d.tanggal} ${d.waktu} WIB${d.ip ? " · IP " + d.ip : ""} · Hal. ${i + 1}/${hal.length}`);
     p.drawText(t, { x: M, y: 30, size: 7.5, font: reg, color: abu });
   });
   return await pdf.save();

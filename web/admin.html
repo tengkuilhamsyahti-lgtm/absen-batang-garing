@@ -683,7 +683,7 @@ async function pasangKontrak(d) {
   const box = document.getElementById('cardKontrak'); if (!box) return;
   let k;
   try { k = await A('admin_kontrak', { aksi: 'pengaturan' }); } catch (err) { document.getElementById('kStatus').textContent = err.message; return; }
-  const KUNCI = ['nama', 'id_staf', 'nik', 'ttl', 'jenis_kelamin', 'alamat', 'no_hp', 'email', 'jabatan', 'gaji', 'bank', 'rekening', 'tanggal', 'mulai', 'selesai', 'tempat', 'pemilik', 'periode', 'shift_siang', 'shift_malam', 'jatah_libur', 'toleransi'];
+  const KUNCI = ['alamat_usaha', 'nama', 'id_staf', 'nik', 'ttl', 'jenis_kelamin', 'alamat', 'no_hp', 'email', 'jabatan', 'gaji', 'bank', 'rekening', 'tanggal', 'mulai', 'selesai', 'tempat', 'pemilik', 'periode', 'shift_siang', 'shift_malam', 'jatah_libur', 'toleransi'];
   document.getElementById('kStatus').outerHTML = `
     ${k.email_siap ? '' : '<div class="alert warn small">Email pengirim belum disiapkan, jadi tombol Kirim email di Arsip Kontrak belum bisa mengirim PDF. Kontrak tetap tersimpan dan bisa dikirim setelah sandi aplikasi Gmail diisi.</div>'}
     <label class="switch"><input type="checkbox" id="k_buka" ${k.buka ? 'checked' : ''}><span></span> Buka daftar ulang & kontrak untuk staf</label>
@@ -693,7 +693,9 @@ async function pasangKontrak(d) {
       <label>Kontrak berakhir (opsional)<input type="date" id="k_selesai" value="${e(k.selesai)}"></label>
       <label>Nama pemilik (Pihak Pertama)<input id="k_pemilik" maxlength="80" value="${e(k.pemilik)}" placeholder="Nama lengkap pemilik"></label>
     </div>
-    <label>Judul dokumen<input id="k_judul" maxlength="80" value="${e(k.judul)}"></label>
+    <div class="grid2"><label>Nama usaha (kop kontrak)<input id="k_usaha" maxlength="80" value="${e(k.usaha)}" placeholder="Batang Garing Coffee"></label>
+      <label>Judul dokumen<input id="k_judul" maxlength="80" value="${e(k.judul)}"></label></div>
+    <label>Alamat usaha (tampil di kop kontrak)<textarea id="k_alamat" rows="2" maxlength="200" placeholder="Jalan, kelurahan, kecamatan, kota">${e(k.alamat_usaha)}</textarea></label>
     <label>Isi kontrak<textarea id="k_teks" rows="14" class="mono">${e(k.kontrak)}</textarea></label>
     <label>Peraturan kerja (lampiran)<textarea id="k_aturan" rows="10" class="mono">${e(k.peraturan)}</textarea></label>
     <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan dan gaji diisi di menu Pegawai › Ubah. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal mulai.</p>
@@ -704,7 +706,7 @@ async function pasangKontrak(d) {
     </div>`;
   const $ = id => document.getElementById(id);
   $('kSimpan').onclick = async () => {
-    const nilai = { buka: $('k_buka').checked, mulai: $('k_mulai').value, selesai: $('k_selesai').value, periode: $('k_periode').value, pemilik: $('k_pemilik').value, judul: $('k_judul').value, kontrak: $('k_teks').value, peraturan: $('k_aturan').value };
+    const nilai = { buka: $('k_buka').checked, mulai: $('k_mulai').value, selesai: $('k_selesai').value, periode: $('k_periode').value, pemilik: $('k_pemilik').value, usaha: $('k_usaha').value, alamat_usaha: $('k_alamat').value, judul: $('k_judul').value, kontrak: $('k_teks').value, peraturan: $('k_aturan').value };
     try { const x = await A('admin_kontrak', { aksi: 'simpan', nilai }); toast(x.pesan); } catch (err) { toast(err.message, 'err'); }
   };
   $('kContoh').onclick = async function () {
@@ -768,7 +770,7 @@ async function halPengaturan() {
       <div id="lapLog"></div>
     </div>
     <div class="card" id="cardKontrak"><h2>📝 Daftar Ulang & Kontrak Kerja Digital</h2>
-      <p class="muted small">Mulai tanggal yang ditentukan, setiap staf melihat tombol <b>Daftar ulang</b> di halaman absen. Staf mengisi data diri sesuai KTP, membaca kontrak dan peraturan, lalu klik Setuju (tanda tangan elektronik). Owner lalu menyetujui dan mengirim PDF ke email staf dari menu Pegawai › Arsip Kontrak.</p>
+      <p class="muted small">Staf baru otomatis membaca dan menyetujui kontrak sebagai tahap kedua pendaftaran. Mulai tanggal yang ditentukan, staf lama melihat tombol <b>Daftar ulang</b> di halaman absen. Staf mengisi data diri sesuai KTP, membaca kontrak dan peraturan, lalu klik Setuju (tanda tangan elektronik). Owner lalu menyetujui dan mengirim PDF ke email staf dari menu Pegawai › Arsip Kontrak.</p>
       <div id="kStatus" class="muted small">Memuat…</div>
     </div>
     ${u ? `<div class="card"><h2>${ikon('rekap')} Pemakaian Penyimpanan (gratis)</h2>

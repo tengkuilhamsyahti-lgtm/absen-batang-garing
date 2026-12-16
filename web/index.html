@@ -178,22 +178,39 @@ function tampilDaftar(pesan, v = {}) {
   </div></main></div>`;
   pasangWajahDaftar(); pasangKtp();
   let wajibWajah = true;
-  api('info').then(i => { if (i.wajah_cek === false) { wajibWajah = false; document.getElementById('secWajah').hidden = true; document.querySelector('[name=setuju_wajah]').required = false; } }).catch(() => {});
+  api('info').then(i => { if (i.kontrak_daftar) document.getElementById('btnDaftar').textContent = 'Lanjut: baca kontrak kerja'; if (i.wajah_cek === false) { wajibWajah = false; document.getElementById('secWajah').hidden = true; document.querySelector('[name=setuju_wajah]').required = false; } }).catch(() => {});
   document.getElementById('fDaftar').addEventListener('submit', async ev => {
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.target));
     const dd = nilaiDataDiri(fd), salah = cekDataDiri(dd, true);
     if (salah) { toast(salah, 'err'); return; }
     if (wajibWajah && !WD.vektor) { tampilInfoWajah(WD.sibuk ? 'Tunggu, wajah sedang diperiksa…' : 'Ambil foto wajah dulu sampai muncul tanda ✓.', 'bad'); return; }
-    const b = document.getElementById('btnDaftar'); b.disabled = true; b.textContent = 'Mengirim…';
-    try {
-      const r = await api('daftar', { nama: fd.nama, no_hp: fd.no_hp, email: fd.email, ...dd, touch: sentuh, device: DEV,
-        wajah: WD.vektor, foto_wajah: WD.data, setuju_wajah: !!fd.setuju_wajah });
-      tutupKameraDaftar(); WD = { data: '', vektor: null }; KTP = '';
-      if (r.token) { TOKEN = r.token; simpan.set('bg_token', TOKEN); }
-      tampilSelesaiDaftar(r);
-    } catch (err) { tampilDaftar(err.message, fd); }
+    const b = document.getElementById('btnDaftar'), teksB = b.textContent; b.disabled = true; b.textContent = 'Memeriksa data…';
+    const data = { nama: fd.nama, no_hp: fd.no_hp, email: fd.email, ...dd, touch: sentuh, device: DEV, wajah: WD.vektor, foto_wajah: WD.data, setuju_wajah: !!fd.setuju_wajah };
+    // Tahap kedua: kontrak kerja (terisi otomatis dari data tahap pertama). Akun baru selesai setelah Setuju.
+    let k;
+    try { k = await api('kontrak_pratinjau_daftar', { nama: fd.nama, no_hp: fd.no_hp, email: fd.email, ...dd, foto_ktp: null }); }
+    catch (err) { b.disabled = false; b.textContent = teksB; toast(err.message, 'err'); return; }
+    if (!k.wajib) return kirimDaftar(data, fd);
+    tutupKameraDaftar();
+    tampilKontrakDaftar(k, data, fd);
   });
+}
+async function kirimDaftar(data, fd) {
+  try {
+    const r = await api('daftar', data);
+    tutupKameraDaftar(); WD = { data: '', vektor: null }; KTP = '';
+    if (r.token) { TOKEN = r.token; simpan.set('bg_token', TOKEN); }
+    tampilSelesaiDaftar(r);
+  } catch (err) { tampilDaftar(err.message, fd); }
+}
+function tampilKontrakDaftar(k, data, fd) {
+  const kartu = root.querySelector('.auth-card');
+  kartu.innerHTML = `<div class="du-step"><span class="ok">1. Data diri</span><span class="aktif">2. Kontrak</span><span>3. Selesai</span></div>` + htmlKontrak(k, 'btnKembaliDaftar', 'Kembali ubah data');
+  kartu.scrollIntoView({ block: 'start' });
+  const btn = pasangBacaKontrak();
+  document.getElementById('btnKembaliDaftar').onclick = () => tampilDaftar('', fd);
+  btn.onclick = () => { btn.disabled = true; btn.textContent = 'Menyelesaikan pendaftaran…'; kirimDaftar({ ...data, setuju_kontrak: true }, fd); };
 }
 
 // ---------- Foto wajah saat daftar ----------
@@ -259,6 +276,9 @@ function tampilSelesaiDaftar(r) {
   history.replaceState(null, '', location.pathname);
   root.querySelector('.auth-card').innerHTML = `
     <div class="done-box" style="margin-bottom:1rem">✓ Pendaftaran ${r.otomatis ? 'berhasil' : 'terkirim'}</div>
+    ${r.id_staf ? `<div class="du-step"><span class="ok">1. Data diri</span><span class="ok">2. Kontrak</span><span class="aktif">3. Selesai</span></div>
+    <p class="muted" style="margin-bottom:.2rem">Nomor ID Staf Anda</p><div class="kode-besar">${e(r.id_staf)}</div>
+    <p class="muted small">ID Staf dipakai sebagai pengenal Anda di semua sistem ${e(BG.C.NAMA)} (absensi, penggajian, kasir). Kontrak kerja sudah Anda tanda tangani secara elektronik. Setelah pemilik menyetujui, salinan PDF dikirim ke ${e(r.email || 'email Anda')}.</p>` : ''}
     <h2>Kode absen Anda</h2>
     <div class="kode-besar">${e(r.kode)}</div>
     <p class="muted">Simpan atau foto kode ini, ${e(r.nama)}. Untuk masuk cukup ketik 6 angka ini dari HP ini. Lupa kode? Tanyakan ke admin.</p>
@@ -312,24 +332,24 @@ async function tampilDaftarUlang(pesan) {
     } catch (err) { if (err.sesi) { keluarSesi(); return tampilLogin(); } bt.disabled = false; bt.textContent = 'Lanjut: baca kontrak'; toast(err.message, 'err'); }
   };
 }
-async function tampilKontrak() {
-  kerangkaDU(2, '<p class="muted">Menyiapkan kontrak…</p>');
-  let k;
-  try { k = await api('kontrak_pratinjau', { token: TOKEN, device: DEV }); }
-  catch (err) { return tampilDaftarUlang(err.message); }
-  const paragraf = t => e(t).split(/\n{2,}/).map(p => /^\s*Pasal\b/i.test(p) ? `<p><b>${p.replace(/\n/, '</b><br>')}</p>` : `<p>${p}</p>`).join('').replace(/\n/g, '<br>');
-  kerangkaDU(2, `
+// Isi kontrak + peraturan untuk dibaca staf, dengan centang persetujuan dan tombol Setuju (tanda tangan elektronik).
+const paragrafKontrak = t => e(t).split(/\n{2,}/).map(p => /^\s*Pasal\b/i.test(p) ? `<p><b>${p.replace(/\n/, '</b><br>')}</p>` : `<p>${p}</p>`).join('').replace(/\n/g, '<br>');
+function htmlKontrak(k, idKembali, teksKembali) {
+  return `
     <h2>${e(k.judul)} · ${e(k.periode)}</h2>
-    <p class="muted small">Baca seluruh isi kontrak dan peraturan kerja sampai selesai.</p>
+    <p class="muted small">Nama, NIK, alamat, nomor HP, dan email di kontrak ini terisi otomatis dari data yang kamu isi. Baca seluruh isi kontrak dan peraturan kerja sampai selesai.</p>
     <div class="kontrak-baca" id="kBaca">
-      <h3>${e(k.judul)}</h3>${paragraf(k.kontrak)}
+      <div class="kop-mini"><b>${e(String(k.tempat || '').toUpperCase())}</b>${k.alamat_usaha ? `<span>${e(k.alamat_usaha)}</span>` : ''}</div>
+      <h3>${e(k.judul)}</h3>${paragrafKontrak(k.kontrak)}
       <h3>Peraturan Kerja ${e(k.tempat)}</h3><div class="kontrak-aturan">${e(k.peraturan).replace(/\n/g, '<br>')}</div>
     </div>
     <p class="muted small" id="kGeser">⬇️ Geser sampai bawah untuk melanjutkan.</p>
     <label class="check setuju"><input type="checkbox" id="kSetuju" disabled> <span>Saya sudah membaca, memahami, dan menyetujui kontrak kerja serta peraturan kerja ${e(k.tempat)}, dan data diri saya sesuai KTP.</span></label>
     <div class="esign-note">✍️ Dengan menekan <b>Setuju</b>, kamu menandatangani kontrak ini secara <b>elektronik</b>. Tanda tangan elektronik mencatat nama, ID Staf, waktu, dan perangkat kamu, dan berlaku sama seperti tanda tangan basah.</div>
     <button class="btn primary big block" id="btnSetuju" disabled>✍️ Setuju & tanda tangani secara elektronik</button>
-    <button class="btn ghost block" id="btnKembaliDU" style="margin-top:.6rem">Kembali ke data diri</button>`);
+    <button type="button" class="btn ghost block" id="${idKembali}" style="margin-top:.6rem">${teksKembali}</button>`;
+}
+function pasangBacaKontrak() {
   const $ = id => document.getElementById(id);
   const baca = $('kBaca'), cek = $('kSetuju'), btn = $('btnSetuju');
   let sudahBaca = false;
@@ -337,6 +357,16 @@ async function tampilKontrak() {
   const cekBaca = () => { if (baca.scrollTop + baca.clientHeight >= baca.scrollHeight - 30) { sudahBaca = true; cek.disabled = false; $('kGeser').hidden = true; perbarui(); } };
   baca.addEventListener('scroll', cekBaca); setTimeout(cekBaca, 100);
   cek.onchange = perbarui;
+  return btn;
+}
+async function tampilKontrak() {
+  kerangkaDU(2, '<p class="muted">Menyiapkan kontrak…</p>');
+  let k;
+  try { k = await api('kontrak_pratinjau', { token: TOKEN, device: DEV }); }
+  catch (err) { return tampilDaftarUlang(err.message); }
+  kerangkaDU(2, htmlKontrak(k, 'btnKembaliDU', 'Kembali ke data diri'));
+  const $ = id => document.getElementById(id);
+  const btn = pasangBacaKontrak();
   $('btnKembaliDU').onclick = () => tampilDaftarUlang();
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = 'Menandatangani kontrak…';
