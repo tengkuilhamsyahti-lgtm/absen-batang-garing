@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -509,15 +509,19 @@ async function unduh(d0, denganFoto) {
 }
 
 // ================= PEGAWAI =================
-const dataLengkap = p => !!(p.nik && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
+const dataLengkap = p => !!(p.nik && p.alamat && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
 async function halPegawai(editId) {
   loading('pegawai');
-  const d = await A('admin_data', { bulan: 0, foto_wajah: true }).catch(err => { toast(err.message, 'err'); return null; });
+  const d = await A('admin_data', { bulan: 0, foto_wajah: true, kontrak: true }).catch(err => { toast(err.message, 'err'); return null; });
   if (!d) return;
   const list = d.pegawai.filter(p => !p.pending).sort((a, b) => (b.aktif - a.aktif) || a.nama.localeCompare(b.nama));
   const antre = d.pegawai.filter(p => p.pending);
   const ed = editId ? list.find(p => p.id == editId) : null;
   const SHP = daftarShift(d.pengaturan || {}).Penuh;
+  const perK = d.pengaturan.kontrak_periode || '';
+  const kontrakDari = id => (d.kontrak || []).find(k => k.pegawai_id === id && k.periode === perK);
+  const namaPeg = id => (d.pegawai.find(p => p.id === id) || {}).nama || '(dihapus)';
+  const stEmail = k => k.email_status === 'terkirim' ? '<span class="badge ok">Terkirim</span>' : k.email_status === 'gagal' ? `<span class="badge bad" title="${e(k.email_pesan)}">Gagal</span>` : '<span class="badge warn" title="Email pengirim belum disiapkan">Belum terkirim</span>';
   const tglTampil = iso => iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   shell('pegawai', `<h1 style="margin-bottom:1rem">Data Pegawai</h1>
     <div class="share"><div class="share-ic">${ikon('link')}</div>
@@ -538,12 +542,16 @@ async function halPegawai(editId) {
           <label>Email (laporan mingguan)<input name="email" type="email" value="${e(ed.email)}" placeholder="nama@gmail.com"></label>
           <fieldset class="fs-kontrak"><legend>🔒 Data kontrak kerja</legend>
             <label>NIK<input name="nik" inputmode="numeric" maxlength="20" value="${e(ed.nik)}"></label>
+            <label>Alamat<textarea name="alamat" rows="2" maxlength="200">${e(ed.alamat)}</textarea></label>
+            <div class="grid2"><label>Jabatan<input name="jabatan" maxlength="60" value="${e(ed.jabatan)}" placeholder="Barista / Kasir / …"></label>
+              <label>Gaji / upah<input name="gaji" maxlength="80" value="${e(ed.gaji)}" placeholder="Rp2.500.000 per bulan"></label></div>
             <div class="grid2"><label>Nama bank<input name="nama_bank" maxlength="40" value="${e(ed.nama_bank)}"></label>
               <label>No. rekening<input name="no_rekening" inputmode="numeric" maxlength="25" value="${e(ed.no_rekening)}"></label></div>
             ${ed.foto_ktp ? `<button type="button" class="btn small" data-ktp="${ed.id}" data-nama="${e(ed.nama)}">🪪 Lihat foto KTP</button>` : '<p class="muted small">Belum ada foto KTP. Pegawai mengunggahnya dari halaman absen.</p>'}
             ${ed.data_diri_at ? `<p class="muted small">Diisi pegawai: ${tglTampil(ed.data_diri_at)}</p>` : ''}
           </fieldset>
           <label>Kode absen<input value="${e(ed.kode)}" disabled></label>
+          <label>ID Staf<input value="${e(ed.id_staf || 'Diberikan otomatis setelah daftar ulang selesai')}" disabled></label>
           <label class="check"><input type="checkbox" name="aktif" ${ed.aktif ? 'checked' : ''}> Pegawai aktif</label>
           <label class="check"><input type="checkbox" name="sabtu_penuh" ${ed.sabtu_penuh ? 'checked' : ''}> Sabtu masuk penuh (${SHP[0]}–${SHP[1]}, pagi sampai malam)</label>
           <div class="row-between"><button class="btn primary">Simpan</button><a class="btn" href="#pegawai">Batal</a></div>
@@ -560,7 +568,7 @@ async function halPegawai(editId) {
         <p class="muted small">Data kontrak lengkap: ${list.filter(dataLengkap).length} dari ${list.length} pegawai.</p>
         <div class="table-wrap"><table class="list">
         <thead><tr><th>Nama</th><th>NIP</th><th>No. HP</th><th>Kode Absen</th><th>Wajah</th><th>HP Terdaftar</th><th>Status</th><th></th></tr></thead><tbody>
-        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td><div>${e(p.nama)}</div><small class="${p.email ? 'muted' : 'txt-bad'}">${p.email ? e(p.email) : 'belum isi email'}</small><br>${dataLengkap(p) ? '<span class="badge ok">📄 Data kontrak lengkap</span>' : '<span class="badge warn">📄 Data kontrak belum lengkap</span>'}${p.foto_ktp ? ` <button class="btn small" data-ktp="${p.id}" data-nama="${e(p.nama)}">🪪 KTP</button>` : ''}</td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
+        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td><div>${e(p.nama)}${p.id_staf ? ` <span class="badge info">${e(p.id_staf)}</span>` : ''}</div><small class="${p.email ? 'muted' : 'txt-bad'}">${p.email ? e(p.email) : 'belum isi email'}</small><br>${kontrakDari(p.id) ? `<span class="badge ok">✍️ Kontrak ${e(perK)} disetujui</span>` : dataLengkap(p) ? '<span class="badge info">📄 Data lengkap, kontrak belum</span>' : '<span class="badge warn">📄 Belum daftar ulang</span>'}${p.foto_ktp ? ` <button class="btn small" data-ktp="${p.id}" data-nama="${e(p.nama)}">🪪 KTP</button>` : ''}</td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
           <td><span class="kode-sel">${e(p.kode)}</span><br><button class="btn small" data-a="kode_baru" data-id="${p.id}" data-nama="${e(p.nama)}">Kode baru</button></td>
           <td>${p.wajah_at ? `<div class="wajah-cell">${fotoAcuan(p, d.foto)}<button class="btn small danger" data-a="reset_wajah" data-id="${p.id}" data-nama="${e(p.nama)}">Reset wajah</button></div>`
             : '<span class="badge" title="Selfie absen berikutnya akan menjadi acuan wajah">Belum ada</span>'}</td>
@@ -569,7 +577,25 @@ async function halPegawai(editId) {
           <td>${p.aktif ? '<span class="badge ok">Aktif</span>' : '<span class="badge">Nonaktif</span>'}${p.sabtu_penuh ? '<br><span class="badge shift-p" title="Setiap Sabtu masuk pagi sampai malam">☀️🌙 Sabtu penuh</span>' : ''}</td>
           <td><a class="btn small" href="#pegawai/${p.id}">Ubah</a></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Belum ada pegawai.</td></tr>'}
         </tbody></table></div></div>
-    </div>`);
+    </div>
+    <div class="card"><h2>🗂️ Arsip Kontrak Kerja</h2>
+      <p class="muted small">Periode aktif: <b>${e(perK || '-')}</b> · sudah setuju ${list.filter(p => kontrakDari(p.id)).length} dari ${list.filter(p => p.aktif).length} staf aktif. Atur teks kontrak di menu Pengaturan.</p>
+      <div class="table-wrap"><table class="list">
+        <thead><tr><th>Nama</th><th>Periode</th><th>Disetujui</th><th>Email</th><th>Status email</th><th></th></tr></thead><tbody>
+        ${(d.kontrak || []).map(k => `<tr><td>${e(namaPeg(k.pegawai_id))}</td><td>${e(k.periode)}</td><td>${tglTampil(k.disetujui_at)} ${new Date(k.disetujui_at).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })}</td>
+          <td class="small">${e(k.email)}</td><td>${stEmail(k)}</td>
+          <td><div class="act"><button class="btn small" data-k="pdf" data-kid="${k.id}">📄 PDF</button><button class="btn small" data-k="kirim" data-kid="${k.id}">Kirim ulang</button><button class="btn small danger" data-k="hapus" data-kid="${k.id}" data-nama="${e(namaPeg(k.pegawai_id))}">Batalkan</button></div></td></tr>`).join('')
+          || '<tr><td colspan="6" class="muted">Belum ada kontrak yang disetujui.</td></tr>'}
+      </tbody></table></div></div>`);
+  root.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.k, id = +b.dataset.kid;
+    if (a === 'hapus' && !confirm(`Batalkan kontrak ${b.dataset.nama}? PDF-nya dihapus dan staf harus daftar ulang lagi.`)) return;
+    try {
+      const x = await A('admin_kontrak', { aksi: a, id });
+      if (a === 'pdf') { window.open(x.url, '_blank', 'noopener'); return; }
+      toast(x.pesan, 'ok', 9000); halPegawai(editId);
+    } catch (err) { toast(err.message, 'err'); }
+  });
   document.getElementById('btnSalinD').onclick = async function () { try { await navigator.clipboard.writeText(linkPegawai() + '#daftar'); this.textContent = 'Tersalin ✓'; } catch (x) {} };
   const TANYA = {
     tolak: n => `Tolak pendaftaran ${n}?`,
@@ -586,12 +612,12 @@ async function halPegawai(editId) {
     this.disabled = true;
     try {
       await muatSkrip('vendor/xlsx.full.min.js');
-      const rows = [['No', 'Nama', 'NIK', 'No. HP / WA', 'Email', 'Nama Bank', 'No. Rekening', 'Foto KTP', 'Status', 'Terdaftar', 'Data diisi']];
-      list.forEach((p, i) => rows.push([i + 1, p.nama, p.nik || '', p.no_hp || '', p.email || '', p.nama_bank || '', p.no_rekening || '', p.foto_ktp ? 'Ada' : 'Belum', p.aktif ? 'Aktif' : 'Nonaktif', tglTampil(p.created_at), tglTampil(p.data_diri_at)]));
+      const rows = [['No', 'ID Staf', 'Nama', 'NIK', 'Alamat', 'No. HP / WA', 'Email', 'Jabatan', 'Gaji', 'Nama Bank', 'No. Rekening', 'Foto KTP', 'Status', 'Terdaftar', 'Data diisi', 'Kontrak ' + perK]];
+      list.forEach((p, i) => { const k = kontrakDari(p.id); rows.push([i + 1, p.id_staf || '', p.nama, p.nik || '', p.alamat || '', p.no_hp || '', p.email || '', p.jabatan || '', p.gaji || '', p.nama_bank || '', p.no_rekening || '', p.foto_ktp ? 'Ada' : 'Belum', p.aktif ? 'Aktif' : 'Nonaktif', tglTampil(p.created_at), tglTampil(p.data_diri_at), k ? 'Disetujui ' + tglTampil(k.disetujui_at) : 'Belum']); });
       const ws = XLSX.utils.aoa_to_sheet(rows);
-      ws['!cols'] = [4, 28, 20, 16, 28, 14, 20, 9, 9, 12, 12].map(w => ({ wch: w }));
+      ws['!cols'] = [4, 11, 28, 20, 36, 16, 28, 14, 20, 14, 20, 9, 9, 12, 12, 20].map(w => ({ wch: w }));
       // NIK dan rekening disimpan sebagai teks agar angka panjangnya tidak berubah.
-      for (let r = 1; r < rows.length; r++) for (const c of [2, 3, 6]) { const a = XLSX.utils.encode_cell({ r, c }); if (ws[a]) ws[a].t = 's'; }
+      for (let r = 1; r < rows.length; r++) for (const c of [3, 5, 10]) { const a = XLSX.utils.encode_cell({ r, c }); if (ws[a]) ws[a].t = 's'; }
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data Pegawai');
       XLSX.writeFile(wb, `Data-Kontrak-Pegawai-${aman(BG.C.NAMA).replace(/ /g, '-')}-${d.hari_ini}.xlsx`);
     } catch (err) { toast(err.message, 'err'); }
@@ -640,6 +666,47 @@ function pasangLaporan(d) {
   $('lapKirim1').onclick = function () { kirim(this, { pegawai_id: +$('lapPeg').value }); };
   $('lapKirimSemua').onclick = function () { if (confirm('Kirim laporan minggu lalu ke semua pegawai yang punya email sekarang?')) kirim(this, {}); };
 }
+// Pengaturan kontrak kerja digital (teks kontrak & peraturan bisa diubah; {kunci} diisi otomatis).
+async function pasangKontrak(d) {
+  const box = document.getElementById('cardKontrak'); if (!box) return;
+  let k;
+  try { k = await A('admin_kontrak', { aksi: 'pengaturan' }); } catch (err) { document.getElementById('kStatus').textContent = err.message; return; }
+  const KUNCI = ['nama', 'id_staf', 'nik', 'alamat', 'no_hp', 'email', 'jabatan', 'gaji', 'bank', 'rekening', 'tanggal', 'mulai', 'selesai', 'tempat', 'pemilik', 'periode', 'shift_siang', 'shift_malam', 'jatah_libur', 'toleransi'];
+  document.getElementById('kStatus').outerHTML = `
+    ${k.email_siap ? '' : '<div class="alert warn small">Email pengirim belum disiapkan, jadi PDF belum bisa terkirim otomatis. Kontrak tetap tersimpan dan bisa dikirim ulang dari Arsip Kontrak setelah sandi aplikasi Gmail diisi.</div>'}
+    <label class="switch"><input type="checkbox" id="k_buka" ${k.buka ? 'checked' : ''}><span></span> Buka daftar ulang & kontrak untuk staf</label>
+    <div class="grid2">
+      <label>Mulai dibuka tanggal<input type="date" id="k_mulai" value="${e(k.mulai)}"></label>
+      <label>Periode kontrak<input id="k_periode" maxlength="40" value="${e(k.periode)}" placeholder="2027"></label>
+      <label>Kontrak berakhir (opsional)<input type="date" id="k_selesai" value="${e(k.selesai)}"></label>
+      <label>Nama pemilik (Pihak Pertama)<input id="k_pemilik" maxlength="80" value="${e(k.pemilik)}" placeholder="Nama lengkap pemilik"></label>
+    </div>
+    <label>Judul dokumen<input id="k_judul" maxlength="80" value="${e(k.judul)}"></label>
+    <label>Isi kontrak<textarea id="k_teks" rows="14" class="mono">${e(k.kontrak)}</textarea></label>
+    <label>Peraturan kerja (lampiran)<textarea id="k_aturan" rows="10" class="mono">${e(k.peraturan)}</textarea></label>
+    <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan dan gaji diisi di menu Pegawai › Ubah. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal mulai.</p>
+    <div class="lap-aksi">
+      <button type="button" class="btn primary" id="kSimpan">Simpan pengaturan kontrak</button>
+      <select id="kPeg">${d.pegawai.filter(p => !p.pending).map(p => `<option value="${p.id}">${e(p.nama)}</option>`).join('')}</select>
+      <button type="button" class="btn" id="kContoh">Lihat contoh PDF</button>
+    </div>`;
+  const $ = id => document.getElementById(id);
+  $('kSimpan').onclick = async () => {
+    const nilai = { buka: $('k_buka').checked, mulai: $('k_mulai').value, selesai: $('k_selesai').value, periode: $('k_periode').value, pemilik: $('k_pemilik').value, judul: $('k_judul').value, kontrak: $('k_teks').value, peraturan: $('k_aturan').value };
+    try { const x = await A('admin_kontrak', { aksi: 'simpan', nilai }); toast(x.pesan); } catch (err) { toast(err.message, 'err'); }
+  };
+  $('kContoh').onclick = async function () {
+    this.disabled = true; this.textContent = 'Membuat PDF…';
+    try {
+      const x = await A('admin_kontrak', { aksi: 'contoh', pegawai_id: +$('kPeg').value });
+      const blob = await (await fetch(x.pdf)).blob(), url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = x.nama; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) { toast(err.message, 'err'); }
+    this.disabled = false; this.textContent = 'Lihat contoh PDF';
+  };
+}
+
 async function halPengaturan() {
   loading('pengaturan');
   const [d, u] = await Promise.all([A('admin_data', { bulan: 0 }), A('admin_pemakaian').catch(() => null)]).catch(err => { toast(err.message, 'err'); return [null]; });
@@ -688,6 +755,10 @@ async function halPengaturan() {
       </div>
       <div id="lapLog"></div>
     </div>
+    <div class="card" id="cardKontrak"><h2>📝 Daftar Ulang & Kontrak Kerja Digital</h2>
+      <p class="muted small">Mulai tanggal yang ditentukan, setiap staf melihat tombol <b>Daftar ulang</b> di halaman absen. Staf mengisi data diri, membaca kontrak dan peraturan, lalu tanda tangan. PDF kontrak otomatis dikirim ke email staf dan tersimpan di menu Pegawai › Arsip Kontrak.</p>
+      <div id="kStatus" class="muted small">Memuat…</div>
+    </div>
     ${u ? `<div class="card"><h2>${ikon('rekap')} Pemakaian Penyimpanan (gratis)</h2>
       <div class="usage"><div><strong>${u.absensi}</strong><span>Data absen</span></div><div><strong>${u.foto_jumlah ?? 0}</strong><span>Foto</span></div>
         <div><strong>${mb(u.foto_bytes || 0)} / 1.024 MB</strong><span>Ruang foto</span></div><div><strong>${mb(u.db_bytes || 0)} / 500 MB</strong><span>Database</span></div></div>
@@ -704,6 +775,7 @@ async function halPengaturan() {
     }, er => { info.textContent = 'Gagal membaca lokasi: ' + (er.code === 1 ? 'izin ditolak.' : 'GPS tidak tersedia.'); this.disabled = false; }, { enableHighAccuracy: true, timeout: 20000 });
   };
   pasangLaporan(d);
+  pasangKontrak(d);
   document.getElementById('fSet').onsubmit = async ev => {
     ev.preventDefault();
     const fd = new FormData(ev.target), v = Object.fromEntries(fd);

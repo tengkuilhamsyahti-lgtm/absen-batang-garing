@@ -2,6 +2,7 @@
 // Tabel hanya bisa diakses lewat fungsi ini (RLS aktif tanpa policy; fungsi memakai service role).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
+import { KONTRAK_DEFAULT, PERATURAN_DEFAULT, buatPdfKontrak, hariTglPanjang, isiTemplate, tglPanjang } from "./kontrak.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -180,21 +181,85 @@ const cekEmail = (v: unknown) => {
 // ---------- data diri (dasar kontrak kerja) ----------
 const cekNik = (v: unknown) => { const x = String(v ?? "").replace(/\D/g, ""); return x.length === 16 ? x : null; };
 const cekRekening = (v: unknown) => { const x = String(v ?? "").replace(/[\s.-]/g, ""); return /^\d{6,20}$/.test(x) ? x : null; };
-const dataLengkap = (p: any) => !!(p.nik && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
+const dataLengkap = (p: any) => !!(p.nik && p.alamat && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
 // Validasi data diri dari pegawai. Foto KTP wajib bila belum pernah diunggah.
 async function bacaDataDiri(b: any, pid: number | null, adaKtp: boolean) {
   const nik = cekNik(b.nik);
   if (!nik) gagal("NIK harus 16 angka sesuai KTP. Jika kolom NIK tidak terlihat, muat ulang halaman.");
   const dup = await q(db.from("pegawai").select("id").eq("nik", nik).limit(1));
   if (dup.length && dup[0].id !== pid) gagal("NIK ini sudah terdaftar atas pegawai lain. Hubungi admin.");
+  const alamat = teks(b.alamat, 200);
+  if (alamat.length < 8) gagal("Isi alamat lengkap sesuai KTP.");
   const nama_bank = teks(b.nama_bank, 40);
   if (nama_bank.length < 2) gagal("Isi nama bank rekening Anda (contoh: BRI, BCA, Mandiri).");
   const no_rekening = cekRekening(b.no_rekening);
   if (!no_rekening) gagal("Nomor rekening tidak valid (6–20 angka).");
   if (!adaKtp && !/^data:image\/jpeg;base64,/.test(String(b.foto_ktp ?? ""))) gagal("Foto KTP belum diambil.");
-  return { nik, nama_bank, no_rekening };
+  return { nik, alamat, nama_bank, no_rekening };
 }
 const simpanKtp = (dataUrl: unknown, pid: number) => simpanJpeg(dataUrl, `ktp/${pid}_${acak(6)}.jpg`, 2 * 1024 * 1024, "dokumen");
+
+// ---------- kontrak kerja digital ----------
+const kontrakDibuka = (s: Record<string, string>, tgl: string) => s.kontrak_buka === "1" && tgl >= (s.kontrak_mulai || "2000-01-01");
+const periodeKontrak = (s: Record<string, string>) => teks(s.kontrak_periode, 40) || sekarang().tgl.slice(0, 4);
+function nilaiKontrak(p: any, s: Record<string, string>, tgl: string): Record<string, string> {
+  const sh = daftarShift(s) as Record<string, string[]>;
+  const tempat = s.nama_instansi || s.lokasi_nama || "Batang Garing";
+  const mulai = s.kontrak_mulai || tgl;
+  const selesai = new Date(mulai + "T00:00:00Z"); selesai.setUTCFullYear(selesai.getUTCFullYear() + 1);
+  return {
+    tanggal: hariTglPanjang(tgl), tempat, pemilik: s.kontrak_pemilik || "Pemilik " + tempat, periode: periodeKontrak(s),
+    nama: p.nama, id_staf: p.id_staf || "(diberikan setelah kontrak disetujui)", nik: p.nik, alamat: p.alamat, no_hp: p.no_hp, email: p.email, bank: p.nama_bank, rekening: p.no_rekening,
+    jabatan: p.jabatan || "Staf", gaji: p.gaji || "sesuai kesepakatan dengan PIHAK PERTAMA",
+    mulai: tglPanjang(mulai), selesai: tglPanjang(s.kontrak_selesai || selesai.toISOString().slice(0, 10)),
+    shift_siang: `${sh.Siang[0]}–${sh.Siang[1]}`, shift_malam: `${sh.Malam[0]}–${sh.Malam[1]}`,
+    jatah_libur: String(+(s.jatah_libur || 2)), toleransi: String(+(s.toleransi_menit || 0)),
+  };
+}
+function teksKontrak(p: any, s: Record<string, string>, tgl: string) {
+  const v = nilaiKontrak(p, s, tgl);
+  return {
+    judul: teks(s.kontrak_judul, 80) || "PERJANJIAN KERJA", periode: v.periode, tempat: v.tempat, pemilik: v.pemilik,
+    kontrak: isiTemplate(s.kontrak_teks?.trim() ? s.kontrak_teks : KONTRAK_DEFAULT, v),
+    peraturan: isiTemplate(s.peraturan_teks?.trim() ? s.peraturan_teks : PERATURAN_DEFAULT, v),
+  };
+}
+let logoCache: Uint8Array | null | undefined;
+async function logoPng() {
+  if (logoCache !== undefined) return logoCache;
+  try {
+    const r = await fetch(Deno.env.get("LOGO_URL") || "https://tengkuilhamsyahti-lgtm.github.io/absen-batang-garing/logo.png");
+    logoCache = r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch (_) { logoCache = null; }
+  return logoCache;
+}
+function pngDariDataUrl(v: unknown, max = 400 * 1024): Uint8Array | null {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(v ?? ""));
+  if (!m) return null;
+  const bin = Uint8Array.from(atob(m[1]), (ch) => ch.charCodeAt(0));
+  return bin.length <= max && bin[0] === 0x89 && bin[1] === 0x50 ? bin : null;
+}
+async function kirimEmailKontrak(email: string, nama: string, s: Record<string, string>, periode: string, pdf: Uint8Array, namaFile: string, idStaf?: string | null) {
+  const kp = pengirim();
+  if (!kp) return { status: "belum", pesan: "Email pengirim belum disiapkan (sandi aplikasi Gmail belum diisi)." };
+  const tempat = s.nama_instansi || "Batang Garing";
+  try {
+    await kp.t.sendMail({
+      from: `"${tempat.replace(/"/g, "")} Absensi" <${kp.user}>`, to: email, bcc: kp.user,
+      subject: `Kontrak Kerja ${periode} · ${tempat} · ${nama}`,
+      text: `Halo ${nama},\n\nTerima kasih sudah menyetujui kontrak kerja ${tempat} periode ${periode}. Salinan kontrak (PDF) terlampir. Simpan baik-baik ya.${idStaf ? `\n\nNomor ID Staf kamu: ${idStaf}. Nomor ini dipakai sebagai pengenal kamu di semua sistem ${tempat}.` : ""}\n\nSalam,\n${tempat}`,
+      html: `<p>Halo <b>${esc(nama)}</b>,</p><p>Terima kasih sudah menyetujui kontrak kerja <b>${esc(tempat)}</b> periode ${esc(periode)}. Salinan kontrak dalam bentuk PDF terlampir. Simpan baik-baik ya.</p>${idStaf ? `<p style="font-size:16px">Nomor ID Staf kamu: <b style="font-size:20px;letter-spacing:1px">${esc(idStaf)}</b><br><span style="color:#64748b">Nomor ini dipakai sebagai pengenal kamu di semua sistem ${esc(tempat)} (absensi, penggajian, kasir).</span></p>` : ""}<p>Salam,<br>${esc(tempat)}</p>`,
+      attachments: [{ filename: namaFile, content: pdf, contentType: "application/pdf" }],
+    });
+    return { status: "terkirim", pesan: "" };
+  } catch (e) { return { status: "gagal", pesan: String((e as Error)?.message || e).slice(0, 300) }; }
+}
+const namaFileKontrak = (nama: string, periode: string) => `Kontrak-Kerja-${periode}-${String(nama).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf`;
+async function pdfKontrakDariBaris(k: any) {
+  const { data } = await db.storage.from("dokumen").download(k.file_pdf);
+  if (!data) gagal("File PDF kontrak tidak ditemukan.");
+  return new Uint8Array(await data!.arrayBuffer());
+}
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const tambahHari = (tgl: string, n: number) => { const d = new Date(tgl + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -405,9 +470,12 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const riwayat = await q(db.from("absensi").select("tanggal,status,jam_masuk,jam_pulang,keterangan,shift,jadwal_masuk,jadwal_pulang")
       .eq("pegawai_id", p.id).gte("tanggal", n.ym + "-01").lte("tanggal", n.ym + "-31").order("tanggal", { ascending: false }));
     const jatah = Math.max(0, +(s.jatah_libur || 2));
+    const kBuka = kontrakDibuka(s, n.tgl), kPer = periodeKontrak(s);
+    const kAda = kBuka ? await q(db.from("kontrak").select("id,disetujui_at").eq("pegawai_id", p.id).eq("periode", kPer).maybeSingle()) : null;
     return {
       serverMs: Date.now(), tz: TZ, hari_ini: n.tgl,
-      pegawai: { nama: p.nama, email: p.email || null, no_hp: p.no_hp || "", data_lengkap: dataLengkap(p), ada_ktp: !!p.foto_ktp, nama_bank: p.nama_bank || "" }, absen, ada_hari_ini: !!hariIni, riwayat,
+      kontrak: { wajib: kBuka && !kAda, periode: kPer, disetujui_at: kAda?.disetujui_at ?? null },
+      pegawai: { nama: p.nama, id_staf: p.id_staf || null, email: p.email || null, no_hp: p.no_hp || "", data_lengkap: dataLengkap(p), ada_ktp: !!p.foto_ktp, nama_bank: p.nama_bank || "" }, absen, ada_hari_ini: !!hariIni, riwayat,
       shift: shiftPegawai(s, p, n.tgl), toleransi: +(s.toleransi_menit || 0),
       lokasi: s.lokasi_lat && s.lokasi_lng ? { nama: s.lokasi_nama, lat: +s.lokasi_lat, lng: +s.lokasi_lng, radius: +s.lokasi_radius } : null,
       wajib_lokasi: s.wajib_lokasi === "1", wajib_foto: s.wajib_foto === "1", nama_tempat: s.lokasi_nama || s.nama_instansi,
@@ -442,6 +510,51 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     }
     await q(db.from("pegawai").update(upd).eq("id", p.id));
     return { pesan: "Data diri tersimpan. Terima kasih! Data ini dipakai admin untuk membuat kontrak kerja." };
+  },
+
+  // Data diri pegawai sendiri (untuk mengisi ulang formulir daftar ulang).
+  async data_diri_saya(b, c) {
+    const p = await pegawaiDariSesi(b, c.ua);
+    return { nama: p.nama, id_staf: p.id_staf || "", email: p.email || "", no_hp: p.no_hp || "", nik: p.nik || "", alamat: p.alamat || "", nama_bank: p.nama_bank || "", no_rekening: p.no_rekening || "", ada_ktp: !!p.foto_ktp };
+  },
+
+  async kontrak_pratinjau(b, c) {
+    const p = await pegawaiDariSesi(b, c.ua);
+    if (!dataLengkap(p)) gagal("Lengkapi data diri terlebih dahulu.");
+    return teksKontrak(p, await pengaturan(), sekarang().tgl);
+  },
+
+  // Staf menyetujui kontrak + tanda tangan: PDF dibuat, diarsipkan, lalu dikirim ke email staf.
+  async kontrak_setuju(b, c) {
+    const p = await pegawaiDariSesi(b, c.ua);
+    const s = await pengaturan();
+    const n = sekarang();
+    if (!kontrakDibuka(s, n.tgl)) gagal("Daftar ulang kontrak belum dibuka.");
+    if (!dataLengkap(p)) gagal("Lengkapi data diri terlebih dahulu.");
+    if (b.setuju !== true) gagal("Centang persetujuan kontrak dan peraturan kerja.");
+    const ttd = pngDariDataUrl(b.ttd);
+    if (!ttd) gagal("Tanda tangan belum dibuat. Tanda tangani di kotak yang tersedia.");
+    const per = periodeKontrak(s);
+    const ada = await q(db.from("kontrak").select("id").eq("pegawai_id", p.id).eq("periode", per).maybeSingle());
+    if (ada) gagal("Kontrak periode ini sudah Anda setujui.");
+    p.id_staf = await q(db.rpc("beri_id_staf", { p_id: p.id }));
+    const T = teksKontrak(p, s, n.tgl);
+    const baris = await q(db.from("kontrak").insert({
+      pegawai_id: p.id, periode: per, email: p.email, ip: c.ip, ua: c.ua,
+      data: { id_staf: p.id_staf, nama: p.nama, nik: p.nik, alamat: p.alamat, no_hp: p.no_hp, email: p.email, nama_bank: p.nama_bank, no_rekening: p.no_rekening, jabatan: p.jabatan, gaji: p.gaji, judul: T.judul, kontrak: T.kontrak, peraturan: T.peraturan },
+    }).select().single());
+    const noDok = `BG-${per}-${String(baris.id).padStart(4, "0")}`;
+    const pdf = await buatPdfKontrak({ ...T, nama: p.nama, tanggal: tglPanjang(n.tgl), waktu: n.jam.slice(0, 5), id: noDok, ip: c.ip, ttd, logo: await logoPng() });
+    const path = `kontrak/${per}/${p.id}_${acak(6)}.pdf`;
+    const up = await db.storage.from("dokumen").upload(path, pdf, { contentType: "application/pdf" });
+    if (up.error) { await db.from("kontrak").delete().eq("id", baris.id); gagal("PDF kontrak gagal disimpan. Coba lagi."); }
+    const kirim = await kirimEmailKontrak(p.email, p.nama, s, per, pdf, namaFileKontrak(p.nama, per), p.id_staf);
+    await q(db.from("kontrak").update({ file_pdf: path, email_status: kirim.status, email_pesan: kirim.pesan || null }).eq("id", baris.id));
+    return {
+      pesan: kirim.status === "terkirim" ? `Kontrak disetujui. Salinan PDF sudah dikirim ke ${p.email}.`
+        : `Kontrak disetujui dan tersimpan. Email PDF belum terkirim, admin akan mengirimkannya ke ${p.email}.`,
+      email: p.email, terkirim: kirim.status === "terkirim", id_staf: p.id_staf,
+    };
   },
 
   // Error yang terjadi di HP pegawai (JavaScript / kamera / pengenal wajah), dicatat untuk diagnosa.
@@ -585,7 +698,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       akhir = new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
     }
     const [pegawai, absensi, s] = await Promise.all([
-      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at,sabtu_penuh,email,nik,nama_bank,no_rekening,foto_ktp,data_diri_at").order("nama")),
+      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at,sabtu_penuh,email,nik,nama_bank,no_rekening,foto_ktp,data_diri_at,alamat,jabatan,gaji,id_staf").order("nama")),
       q(db.from("absensi").select("*").gte("tanggal", awal).lte("tanggal", akhir).order("tanggal")),
       pengaturan(),
     ]);
@@ -593,7 +706,8 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       ...(b.foto ? absensi.flatMap((r: any) => [r.foto_masuk, r.foto_pulang]) : []),
       ...pegawai.map((p: any) => p.foto_wajah),
     ]) : {};
-    return { hari_ini: n.tgl, jam: n.jam, bulan, tahun, awal, akhir, pegawai, absensi, pengaturan: s, foto };
+    const kontrak = b.kontrak ? await q(db.from("kontrak").select("id,pegawai_id,periode,disetujui_at,email,email_status,email_pesan,file_pdf").order("disetujui_at", { ascending: false })) : [];
+    return { hari_ini: n.tgl, jam: n.jam, bulan, tahun, awal, akhir, pegawai, absensi, pengaturan: s, foto, kontrak };
   },
   async admin_pegawai(b) {
     await bacaSesi(b.token, "admin");
@@ -638,7 +752,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         if (nik) { const dup = await q(db.from("pegawai").select("id").eq("nik", nik).neq("id", id).limit(1)); if (dup.length) gagal("NIK ini sudah dipakai pegawai lain."); }
         const rek = String(b.no_rekening ?? "").trim() ? cekRekening(b.no_rekening) : null;
         if (String(b.no_rekening ?? "").trim() && !rek) gagal("Nomor rekening tidak valid (6–20 angka).");
-        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, email: em, nik, nama_bank: teks(b.nama_bank, 40) || null, no_rekening: rek, aktif: !!b.aktif, sabtu_penuh: !!b.sabtu_penuh }).eq("id", id));
+        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, email: em, nik, nama_bank: teks(b.nama_bank, 40) || null, no_rekening: rek, alamat: teks(b.alamat, 200) || null, jabatan: teks(b.jabatan, 60) || null, gaji: teks(b.gaji, 80) || null, aktif: !!b.aktif, sabtu_penuh: !!b.sabtu_penuh }).eq("id", id));
         if (!b.aktif) await q(db.from("sesi").delete().eq("peran", "pegawai").eq("ref_id", id));
         return { pesan: `Data ${nama} disimpan.` };
       }
@@ -646,6 +760,8 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const rows = await q(db.from("absensi").select("foto_masuk,foto_pulang").eq("pegawai_id", id));
         const pw = await q(db.from("pegawai").select("foto_wajah,foto_ktp").eq("id", id).maybeSingle());
         if (pw?.foto_ktp) await db.storage.from("dokumen").remove([pw.foto_ktp]);
+        const kp = (await q(db.from("kontrak").select("file_pdf").eq("pegawai_id", id))).map((x: any) => x.file_pdf).filter(Boolean);
+        if (kp.length) await db.storage.from("dokumen").remove(kp);
         const f = [...rows.flatMap((r: any) => [r.foto_masuk, r.foto_pulang]), pw?.foto_wajah].filter(Boolean);
         for (let i = 0; i < f.length; i += 100) await db.storage.from("foto").remove(f.slice(i, i + 100));
         await q(db.from("pegawai").delete().eq("id", id));
@@ -726,6 +842,66 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       }
       const h = await kirimSemua(s, awal, akhir, true);
       return { pesan: `Laporan terkirim ke ${h.terkirim} pegawai${h.gagal ? `, gagal ${h.gagal}` : ""}.${h.tanpa_email.length ? ` Belum punya email: ${h.tanpa_email.join(", ")}.` : ""}${h.error.length ? " Error: " + h.error.join(" | ") : ""}` };
+    }
+    gagal("Aksi tidak dikenal.");
+  },
+  async admin_kontrak(b) {
+    await bacaSesi(b.token, "admin");
+    const s = await pengaturan();
+    switch (b.aksi) {
+      case "pengaturan":
+        return {
+          buka: s.kontrak_buka === "1", mulai: s.kontrak_mulai || "", selesai: s.kontrak_selesai || "", periode: periodeKontrak(s), pemilik: s.kontrak_pemilik || "",
+          judul: s.kontrak_judul || "PERJANJIAN KERJA", kontrak: s.kontrak_teks?.trim() ? s.kontrak_teks : KONTRAK_DEFAULT,
+          peraturan: s.peraturan_teks?.trim() ? s.peraturan_teks : PERATURAN_DEFAULT, email_siap: !!pengirim(),
+        };
+      case "simpan": {
+        const v = b.nilai ?? {};
+        const tgl = (x: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(x ?? "")) ? String(x) : "";
+        if (!tgl(v.mulai)) gagal("Isi tanggal mulai daftar ulang.");
+        const out: Record<string, string> = {
+          kontrak_buka: v.buka ? "1" : "0", kontrak_mulai: tgl(v.mulai), kontrak_selesai: tgl(v.selesai), kontrak_periode: teks(v.periode, 40) || "2027",
+          kontrak_pemilik: teks(v.pemilik, 80), kontrak_judul: teks(v.judul, 80) || "PERJANJIAN KERJA",
+          kontrak_teks: String(v.kontrak ?? "").slice(0, 20000), peraturan_teks: String(v.peraturan ?? "").slice(0, 20000),
+        };
+        if (out.kontrak_teks.trim() === KONTRAK_DEFAULT) out.kontrak_teks = "";
+        if (out.peraturan_teks.trim() === PERATURAN_DEFAULT) out.peraturan_teks = "";
+        await q(db.from("pengaturan").upsert(Object.entries(out).map(([kunci, nilai]) => ({ kunci, nilai }))));
+        return { pesan: "Pengaturan kontrak disimpan." };
+      }
+      case "contoh": {
+        // PDF contoh (belum disetujui) untuk memeriksa teks kontrak sebelum dibuka ke staf.
+        const p = await q(db.from("pegawai").select("*").eq("id", +b.pegawai_id).maybeSingle());
+        if (!p) gagal("Pilih pegawai untuk contoh.");
+        const n = sekarang(), T = teksKontrak(p, s, n.tgl);
+        const pdf = await buatPdfKontrak({ ...T, nama: p.nama, tanggal: tglPanjang(n.tgl), waktu: n.jam.slice(0, 5), id: "CONTOH", ttd: null, logo: await logoPng(), contoh: true });
+        let bin = ""; for (let i = 0; i < pdf.length; i += 0x8000) bin += String.fromCharCode(...pdf.subarray(i, i + 0x8000));
+        return { pdf: "data:application/pdf;base64," + btoa(bin), nama: "CONTOH-" + namaFileKontrak(p.nama, T.periode) };
+      }
+      case "pdf": {
+        const k = await q(db.from("kontrak").select("file_pdf").eq("id", +b.id).maybeSingle());
+        if (!k?.file_pdf) gagal("PDF kontrak tidak ditemukan.");
+        const { data } = await db.storage.from("dokumen").createSignedUrl(k.file_pdf, 300, { download: false });
+        return { url: data?.signedUrl };
+      }
+      case "kirim": {
+        const k = await q(db.from("kontrak").select("*").eq("id", +b.id).maybeSingle());
+        if (!k?.file_pdf) gagal("PDF kontrak tidak ditemukan.");
+        const p = await q(db.from("pegawai").select("nama,email,id_staf").eq("id", k.pegawai_id).maybeSingle());
+        const email = p?.email || k.email;
+        if (!email) gagal("Pegawai belum punya email.");
+        const h = await kirimEmailKontrak(email, p?.nama || k.data?.nama || "", s, k.periode, await pdfKontrakDariBaris(k), namaFileKontrak(p?.nama || "", k.periode), p?.id_staf);
+        await q(db.from("kontrak").update({ email, email_status: h.status, email_pesan: h.pesan || null }).eq("id", k.id));
+        if (h.status !== "terkirim") gagal("Email belum terkirim: " + h.pesan);
+        return { pesan: `PDF kontrak dikirim ulang ke ${email}.` };
+      }
+      case "hapus": {
+        // Membatalkan persetujuan (mis. salah data): staf bisa daftar ulang lagi.
+        const k = await q(db.from("kontrak").select("file_pdf").eq("id", +b.id).maybeSingle());
+        if (k?.file_pdf) await db.storage.from("dokumen").remove([k.file_pdf]);
+        await q(db.from("kontrak").delete().eq("id", +b.id));
+        return { pesan: "Kontrak dibatalkan. Staf bisa daftar ulang dan menyetujui kontrak lagi." };
+      }
     }
     gagal("Aksi tidak dikenal.");
   },

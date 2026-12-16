@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -86,6 +86,7 @@ const BANK = ['BRI', 'BCA', 'Mandiri', 'BNI', 'BSI', 'BTN', 'Bank Sumut', 'CIMB 
 function isianDataDiri(v = {}, adaKtp = false) {
   return `
     <label>NIK (16 angka sesuai KTP)<input name="nik" required inputmode="numeric" autocomplete="off" maxlength="20" placeholder="1207xxxxxxxxxxxx" value="${e(v.nik)}"></label>
+    <label>Alamat lengkap sesuai KTP<textarea name="alamat" required minlength="8" maxlength="200" rows="2" placeholder="Jalan, RT/RW, desa/kelurahan, kecamatan, kota">${e(v.alamat)}</textarea></label>
     <div class="grid2">
       <label>Nama bank<input name="nama_bank" required list="dlBank" maxlength="40" placeholder="BRI / BCA / …" value="${e(v.nama_bank)}"></label>
       <label>No. rekening<input name="no_rekening" required inputmode="numeric" autocomplete="off" maxlength="25" value="${e(v.no_rekening)}"></label>
@@ -120,9 +121,10 @@ function pasangKtp() {
     src.src = URL.createObjectURL(file);
   });
 }
-const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null });
+const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null });
 function cekDataDiri(v, wajibKtp) {
   if (v.nik.length !== 16) return 'NIK harus 16 angka. Periksa lagi sesuai KTP.';
+  if (v.alamat.length < 8) return 'Isi alamat lengkap sesuai KTP.';
   if (!/^\d{6,20}$/.test(v.no_rekening)) return 'Nomor rekening harus berisi angka saja (6–20 angka).';
   if (wajibKtp && !v.foto_ktp) return 'Ambil foto KTP dulu.';
   return '';
@@ -254,6 +256,111 @@ function tampilSelesaiDaftar(r) {
   document.getElementById('btnLanjut').onclick = () => (r.otomatis ? muatHome() : tampilLogin());
 }
 
+// ================= DAFTAR ULANG & KONTRAK =================
+// Langkah 1: data diri · Langkah 2: baca kontrak + peraturan, tanda tangan, setuju · Langkah 3: selesai (PDF ke email).
+function kerangkaDU(langkah, isi) {
+  setMode('auth');
+  const L = ['Data diri', 'Kontrak', 'Selesai'];
+  root.innerHTML = `<div class="auth"><main><div class="auth-wrap du-wrap">
+    <div class="auth-form"><div class="auth-card du-card">
+      <div class="du-step">${L.map((t, i) => `<span class="${i + 1 < langkah ? 'ok' : i + 1 === langkah ? 'aktif' : ''}">${i + 1}. ${t}</span>`).join('')}</div>
+      ${isi}
+    </div></div></div></main></div>`;
+  window.scrollTo(0, 0);
+}
+async function tampilDaftarUlang(pesan) {
+  isiDataDiri = true;
+  kerangkaDU(1, '<p class="muted">Memuat data…</p>');
+  let v;
+  try { v = await api('data_diri_saya', { token: TOKEN, device: DEV }); }
+  catch (err) { isiDataDiri = false; if (err.sesi) { keluarSesi(); return tampilLogin(); } return muatUlang(err.message, 'err'); }
+  kerangkaDU(1, `
+    <h2>Daftar ulang · ${e(v.nama)}</h2>
+    <p class="muted">Periksa dan lengkapi data diri kamu. Data ini menjadi dasar kontrak kerja.</p>
+    ${pesan ? `<div class="alert err">${e(pesan)}</div>` : ''}
+    <form id="fDU">
+      <label>Email<input name="email" type="email" inputmode="email" autocomplete="email" required placeholder="nama@gmail.com" value="${e(v.email)}"></label>
+      <p class="muted small" style="margin-top:-.4rem">Kontrak PDF dan laporan absen mingguan dikirim ke email ini.</p>
+      <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" value="${e(v.no_hp)}"></label>
+      ${isianDataDiri(v, v.ada_ktp)}
+      <button class="btn primary big block" id="btnDU1">Lanjut: baca kontrak</button>
+    </form>
+    <button class="btn ghost block" id="btnBatalDU" style="margin-top:.6rem">Batal</button>`);
+  pasangKtp();
+  document.getElementById('btnBatalDU').onclick = () => { isiDataDiri = false; KTP = ''; muatHome(); };
+  document.getElementById('fDU').onsubmit = async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.target)), dd = nilaiDataDiri(fd), salah = cekDataDiri(dd, !v.ada_ktp);
+    if (salah) return toast(salah, 'err');
+    const bt = document.getElementById('btnDU1'); bt.disabled = true; bt.textContent = 'Menyimpan…';
+    try {
+      await api('simpan_data_diri', { token: TOKEN, device: DEV, email: fd.email, no_hp: fd.no_hp, ...dd });
+      KTP = ''; tampilKontrak();
+    } catch (err) { if (err.sesi) { keluarSesi(); return tampilLogin(); } bt.disabled = false; bt.textContent = 'Lanjut: baca kontrak'; toast(err.message, 'err'); }
+  };
+}
+async function tampilKontrak() {
+  kerangkaDU(2, '<p class="muted">Menyiapkan kontrak…</p>');
+  let k;
+  try { k = await api('kontrak_pratinjau', { token: TOKEN, device: DEV }); }
+  catch (err) { return tampilDaftarUlang(err.message); }
+  const paragraf = t => e(t).split(/\n{2,}/).map(p => /^\s*Pasal\b/i.test(p) ? `<p><b>${p.replace(/\n/, '</b><br>')}</p>` : `<p>${p}</p>`).join('').replace(/\n/g, '<br>');
+  kerangkaDU(2, `
+    <h2>${e(k.judul)} · ${e(k.periode)}</h2>
+    <p class="muted small">Baca seluruh isi kontrak dan peraturan kerja sampai selesai.</p>
+    <div class="kontrak-baca" id="kBaca">
+      <h3>${e(k.judul)}</h3>${paragraf(k.kontrak)}
+      <h3>Peraturan Kerja ${e(k.tempat)}</h3><div class="kontrak-aturan">${e(k.peraturan).replace(/\n/g, '<br>')}</div>
+    </div>
+    <p class="muted small" id="kGeser">⬇️ Geser sampai bawah untuk melanjutkan.</p>
+    <label class="check setuju"><input type="checkbox" id="kSetuju" disabled> <span>Saya sudah membaca, memahami, dan menyetujui kontrak kerja serta peraturan kerja ${e(k.tempat)}.</span></label>
+    <span class="lbl-text">Tanda tangan kamu</span>
+    <div class="ttd-box"><canvas id="ttd"></canvas><span class="ttd-ph" id="ttdPh">Tanda tangan di sini dengan jari</span></div>
+    <div class="row-between" style="margin:.3rem 0 .9rem"><span class="muted small">${e(D && D.pegawai ? D.pegawai.nama : '')}</span><button type="button" class="btn small" id="ttdHapus">Ulangi tanda tangan</button></div>
+    <button class="btn primary big block" id="btnSetuju" disabled>✍️ Setuju & tanda tangan</button>
+    <button class="btn ghost block" id="btnKembaliDU" style="margin-top:.6rem">Kembali ke data diri</button>`);
+  const $ = id => document.getElementById(id);
+  const baca = $('kBaca'), cek = $('kSetuju'), btn = $('btnSetuju');
+  let sudahBaca = false, ada = false;
+  const perbarui = () => { btn.disabled = !(sudahBaca && cek.checked && ada); };
+  const cekBaca = () => { if (baca.scrollTop + baca.clientHeight >= baca.scrollHeight - 30) { sudahBaca = true; cek.disabled = false; $('kGeser').hidden = true; perbarui(); } };
+  baca.addEventListener('scroll', cekBaca); setTimeout(cekBaca, 100);
+  cek.onchange = perbarui;
+  // Kanvas tanda tangan
+  const cv = $('ttd'), ctx = cv.getContext('2d');
+  const siapkan = () => { const r = cv.getBoundingClientRect(), k2 = window.devicePixelRatio || 1; cv.width = r.width * k2; cv.height = r.height * k2; ctx.setTransform(k2, 0, 0, k2, 0, 0); ctx.lineWidth = 2.4; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f172a'; };
+  siapkan();
+  let gambar = false, lx = 0, ly = 0;
+  const titik = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  cv.addEventListener('pointerdown', ev => { gambar = true; cv.setPointerCapture(ev.pointerId); [lx, ly] = titik(ev); ev.preventDefault(); });
+  cv.addEventListener('pointermove', ev => { if (!gambar) return; const [x, y] = titik(ev); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x, y); ctx.stroke(); lx = x; ly = y; if (!ada) { ada = true; $('ttdPh').hidden = true; perbarui(); } });
+  const stop = () => { gambar = false; };
+  cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop);
+  $('ttdHapus').onclick = () => { siapkan(); ada = false; $('ttdPh').hidden = false; perbarui(); };
+  $('btnKembaliDU').onclick = () => tampilDaftarUlang();
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Membuat kontrak PDF…';
+    // Tanda tangan dipotong ke area yang berisi coretan, latar transparan.
+    const ttd = cv.toDataURL('image/png');
+    try {
+      const r = await api('kontrak_setuju', { token: TOKEN, device: DEV, setuju: true, ttd });
+      isiDataDiri = false;
+      kerangkaDU(3, `
+        <div class="done-box" style="margin-bottom:1rem">✓ Kontrak kerja disetujui</div>
+        <h2>Terima kasih!</h2>
+        ${r.id_staf ? `<p class="muted" style="margin-bottom:.2rem">Nomor ID Staf kamu</p><div class="kode-besar">${e(r.id_staf)}</div>
+        <p class="muted small">Simpan nomor ini. ID Staf dipakai sebagai pengenal kamu di semua sistem ${e(BG.C.NAMA)}, seperti absensi, penggajian, dan kasir.</p>` : ''}
+        <p>${e(r.pesan)}</p>
+        ${r.terkirim ? '<p class="muted small">Belum masuk? Cek folder Spam / Promosi di email kamu.</p>' : ''}
+        <button class="btn primary big block" id="btnSelesaiDU">Kembali ke absen</button>`);
+      document.getElementById('btnSelesaiDU').onclick = () => muatHome();
+    } catch (err) {
+      if (err.sesi) { keluarSesi(); return tampilLogin(); }
+      btn.disabled = false; btn.textContent = '✍️ Setuju & tanda tangan'; toast(err.message, 'err');
+    }
+  };
+}
+
 // ================= HOME PEGAWAI =================
 let D = null, offset = 0, pos = null, bacaan = [], watchId = null, timerJam = null;
 const now = () => new Date(Date.now() + offset);
@@ -297,7 +404,7 @@ function renderHome(flash, tipe = 'ok') {
     ${flash ? `<div class="alert ${tipe}">${e(flash)}</div>` : ''}
     <section class="hero">
       <div class="hero-top">
-        <div><p class="hello">Halo, ${e(nm.split(' ')[0])} 👋</p><p class="sub">${e(BG.C.NAMA)}</p></div>
+        <div><p class="hello">Halo, ${e(nm.split(' ')[0])} 👋</p><p class="sub">${e(BG.C.NAMA)}${D.pegawai.id_staf ? ` · ID ${e(D.pegawai.id_staf)}` : ''}</p></div>
         ${logo()}
       </div>
       <div class="clock-card">
@@ -328,17 +435,11 @@ function renderHome(flash, tipe = 'ok') {
       : a.status !== 'Hadir' ? `<div class="done-box info">Status hari ini: <strong>${e(a.status)}</strong>${a.keterangan ? '<br>' + e(a.keterangan) : ''}</div>`
       : '<div class="done-box">✓ Absen hari ini sudah lengkap. Terima kasih!</div>'}
     </section>
-    ${D.pegawai.data_lengkap ? '' : `<section class="panel email-card data-diri-card">
-      <h2>📄 Lengkapi data diri untuk kontrak kerja</h2>
-      <p class="muted small">Isi sekali saja: NIK, email, nomor HP, rekening, dan foto KTP. Data ini hanya dilihat admin untuk membuat kontrak kerja kamu${D.pegawai.email ? '' : ', dan email dipakai untuk laporan absen mingguan'}.</p>
-      <details id="dtDataDiri"><summary class="btn primary block">Isi data diri</summary>
-      <form id="fDataDiri" class="form-data-diri">
-        <label>Email<input name="email" type="email" inputmode="email" autocomplete="email" required placeholder="nama@gmail.com" value="${e(D.pegawai.email || '')}"></label>
-        <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" value="${e(D.pegawai.no_hp || '')}"></label>
-        ${isianDataDiri({ nama_bank: D.pegawai.nama_bank }, D.pegawai.ada_ktp)}
-        <button class="btn primary big block">Simpan data diri</button>
-      </form></details>
-    </section>`}
+    ${D.kontrak && D.kontrak.wajib ? `<section class="panel email-card kontrak-card">
+      <h2>📝 Daftar ulang & kontrak kerja ${e(D.kontrak.periode)}</h2>
+      <p class="muted small">Semua staf wajib daftar ulang: isi data diri, baca kontrak dan peraturan kerja, lalu tanda tangan. Salinan kontrak (PDF) dikirim otomatis ke email kamu.</p>
+      <button class="btn primary big block" id="btnDaftarUlang">Daftar ulang sekarang</button>
+    </section>` : ''}
     <section class="panel">
       <div class="panel-head"><h2>Bulan ${bln}</h2></div>
       <div class="mini-stats">
@@ -368,6 +469,8 @@ function renderHome(flash, tipe = 'ok') {
   hariTampil = D.hari_ini;
 
   document.getElementById('navAbsen').onclick = ev => { ev.preventDefault(); muatHome(); };
+  const bDU = document.getElementById('btnDaftarUlang');
+  if (bDU) bDU.onclick = () => tampilDaftarUlang();
   const fDD = document.getElementById('fDataDiri');
   if (fDD) {
     pasangKtp();
