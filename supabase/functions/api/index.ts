@@ -368,9 +368,9 @@ async function susunLaporan(p: any, s: Record<string, string>, awal: string, akh
     ? `Berikut catatan absen kamu minggu lalu. Ada ${[n.telat ? `${n.telat}x terlambat` : "", n.alpa ? `${n.alpa} hari tidak masuk` : "", n.lupa ? `${n.lupa}x lupa absen pulang` : ""].filter(Boolean).join(", ")}. Yuk diperbaiki minggu ini ya.`
     : "Mantap! Minggu lalu kamu tidak pernah terlambat, tidak bolos, dan selalu absen pulang. Terima kasih, pertahankan ya!";
   const kotak = (v: number | string, l: string, c: string) => `<td width="25%" style="padding:10px 6px;text-align:center;background:#f8fafc;border-radius:10px"><div style="font-size:22px;font-weight:800;color:${c}">${v}</div><div style="font-size:12px;color:#64748b">${l}</div></td>`;
-  const html = `<!doctype html><html><body style="margin:0;background:#eef2f0;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+  const html = `<!doctype html><html><body style="margin:0;background:#f4eeef;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
 <div style="max-width:560px;margin:0 auto;padding:20px 12px">
-<div style="background:#0f5132;color:#fff;border-radius:16px 16px 0 0;padding:20px 22px">
+<div style="background:#6b0f1a;color:#fff;border-radius:16px 16px 0 0;padding:20px 22px">
 <div style="font-size:13px;opacity:.8">${esc(tempat)} · Laporan Absen Mingguan</div>
 <div style="font-size:21px;font-weight:800;margin-top:4px">Halo ${esc(panggil)} 👋</div>
 <div style="font-size:14px;opacity:.9;margin-top:2px">${esc(periode)}</div></div>

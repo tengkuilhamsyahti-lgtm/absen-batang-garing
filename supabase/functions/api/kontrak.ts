@@ -78,7 +78,7 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   const ok = new Set(reg.getCharacterSet());
   const bersih = (s: string) => [...String(s ?? "").replace(/\t/g, "  ")].map((ch) => (ch === "\n" || ok.has(ch.codePointAt(0)!) ? ch : "?")).join("");
   const W = 595.28, H = 841.89, M = 56, LW = W - 2 * M;
-  const hitam = rgb(0.06, 0.09, 0.16), abu = rgb(0.4, 0.45, 0.52), hijau = rgb(0.06, 0.32, 0.2);
+  const hitam = rgb(0.06, 0.09, 0.16), abu = rgb(0.4, 0.45, 0.52), hijau = rgb(0.42, 0.06, 0.1);
   let page = pdf.addPage([W, H]), y = H - M;
   const halBaru = () => { page = pdf.addPage([W, H]); y = H - M; };
   const butuh = (h: number) => { if (y - h < M + 30) halBaru(); };
@@ -142,7 +142,7 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   const kotak = (x: number, judul: string, t: TtdElektronik | null | undefined, namaDefault: string, peran: string) => {
     page.drawText(judul, { x, y: yAtas - 11, size: 10.5, font: bold, color: hitam });
     const yk = yAtas - 22, tk = 78;
-    page.drawRectangle({ x, y: yk - tk, width: kolom, height: tk, borderColor: t ? hijau : abu, borderWidth: t ? 1.2 : 0.7, color: t ? rgb(0.93, 0.98, 0.95) : rgb(0.98, 0.98, 0.98) });
+    page.drawRectangle({ x, y: yk - tk, width: kolom, height: tk, borderColor: t ? hijau : abu, borderWidth: t ? 1.2 : 0.7, color: t ? rgb(0.98, 0.93, 0.94) : rgb(0.98, 0.98, 0.98) });
     const baris = t
       ? [["DITANDATANGANI SECARA ELEKTRONIK", bold, 8.5, hijau], [t.nama, bold, 10, hitam], [t.waktu, reg, 8.5, hitam], ["Kode verifikasi: " + t.kode, reg, 7.5, abu]]
       : [[d.contoh ? "CONTOH - BELUM DITANDATANGANI" : "MENUNGGU PERSETUJUAN", bold, 8.5, abu], [namaDefault, bold, 10, hitam]];

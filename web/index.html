@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f5132">
+<meta name="theme-color" content="#6b0f1a">
 <title>Absen Batang Garing</title>
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -301,7 +301,7 @@ async function buatKartuStaf(k) {
   kotakBulat(0, 0, W, H, 36); g.save(); g.clip();
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
   // Kepala hijau
-  const gr = g.createLinearGradient(0, 0, W, 190); gr.addColorStop(0, '#0f5132'); gr.addColorStop(1, '#14804a');
+  const gr = g.createLinearGradient(0, 0, W, 190); gr.addColorStop(0, '#6b0f1a'); gr.addColorStop(1, '#8b1e2d');
   g.fillStyle = gr; g.fillRect(0, 0, W, 190);
   g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.arc(W - 60, 30, 170, 0, Math.PI * 2); g.fill();
   const lg = await muatGambar('logo.png');
@@ -314,15 +314,15 @@ async function buatKartuStaf(k) {
   let fs = 46; g.font = `800 ${fs}px ${F}`; while (g.measureText(nama).width > W - 120 && fs > 26) { fs -= 2; g.font = `800 ${fs}px ${F}`; }
   g.fillStyle = '#64748b'; g.font = `600 22px ${F}`; g.fillText('NAMA', 60, 245);
   g.fillStyle = '#0f172a'; g.font = `800 ${fs}px ${F}`; g.fillText(nama, 60, 298);
-  if (k.jabatan) { g.fillStyle = '#14804a'; g.font = `600 24px ${F}`; g.fillText(String(k.jabatan), 60, 334); }
+  if (k.jabatan) { g.fillStyle = '#8b1e2d'; g.font = `600 24px ${F}`; g.fillText(String(k.jabatan), 60, 334); }
   // Dua kotak: ID Staf & Kode absen
   const kotak = (x, label, nilai, warna) => {
-    kotakBulat(x, 372, 430, 170, 22); g.fillStyle = '#e7f6ee'; g.fill();
+    kotakBulat(x, 372, 430, 170, 22); g.fillStyle = '#f8e9eb'; g.fill();
     g.fillStyle = '#475569'; g.font = `700 22px ${F}`; g.fillText(label, x + 28, 412);
     g.fillStyle = warna; g.font = `800 64px ${F}`; g.fillText(nilai, x + 28, 500);
   };
-  kotak(60, 'NOMOR ID STAF', k.id_staf || '-', '#0f5132');
-  kotak(522, 'KODE ABSEN', k.kode ? String(k.kode).split('').join(' ') : '-', '#0f5132');
+  kotak(60, 'NOMOR ID STAF', k.id_staf || '-', '#6b0f1a');
+  kotak(522, 'KODE ABSEN', k.kode ? String(k.kode).split('').join(' ') : '-', '#6b0f1a');
   g.fillStyle = '#94a3b8'; g.font = `500 19px ${F}`;
   g.fillText('Kode absen bersifat rahasia, jangan dibagikan. Kartu ini milik ' + (BG.C.NAMA || 'Batang Garing') + '.', 60, 590);
   g.restore();

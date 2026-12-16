@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f5132">
+<meta name="theme-color" content="#6b0f1a">
 <meta name="robots" content="noindex">
 <title>Admin Absen Batang Garing</title>
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -339,9 +339,9 @@ async function gambarRekap(d) {
   const potong = (t, maks) => { if (g.measureText(t).width <= maks) return t; while (t.length > 1 && g.measureText(t + '…').width > maks) t = t.slice(0, -1); return t + '…'; };
   const warnaPersen = v => (v >= 90 ? '#15803d' : v >= 75 ? '#b45309' : '#b91c1c');
   // latar
-  g.fillStyle = '#eef2f0'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#f4eeef'; g.fillRect(0, 0, W, H);
   // kepala
-  const grad = g.createLinearGradient(0, 0, W, HEAD); grad.addColorStop(0, '#0f5132'); grad.addColorStop(1, '#1f7a4d');
+  const grad = g.createLinearGradient(0, 0, W, HEAD); grad.addColorStop(0, '#6b0f1a'); grad.addColorStop(1, '#8b1e2d');
   g.fillStyle = grad; g.fillRect(0, 0, W, HEAD - 40);
   const logo = await muatGambar('logo.png');
   let tx = PAD;
@@ -383,7 +383,7 @@ async function gambarRekap(d) {
   g.fillStyle = '#64748b'; g.font = F(400, 21);
   g.fillText('% hadir = hari hadir ÷ hari kerja wajib sejak terdaftar (cuti tidak dihitung).', PAD, y + 70);
   g.fillText(`Dibuat ${tglIndo(d.hari_ini)} pukul ${jamPendek(d.jam)} WIB · Sistem Absensi ${BG.C.NAMA}`, PAD, y + 104);
-  g.fillStyle = '#0f5132'; g.font = F(700, 24); g.fillText('Terus semangat dan disiplin ya, tim! 💪', PAD, y + 146);
+  g.fillStyle = '#6b0f1a'; g.font = F(700, 24); g.fillText('Terus semangat dan disiplin ya, tim! 💪', PAD, y + 146);
   return { canvas: c, nama: `Rekap-Kehadiran-${aman(BG.C.NAMA).replace(/ /g, '-')}-${BULAN[d.bulan]}-${d.tahun}-${d.hari_ini}` };
 }
 async function bukaGambarRekap(d0) {
