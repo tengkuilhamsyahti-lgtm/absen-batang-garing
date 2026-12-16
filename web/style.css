@@ -400,3 +400,17 @@ label.check.setuju input{margin-top:.2rem}
 .dlg-wa h2{margin:0}
 .dlg-wa .actions-row{display:flex;flex-direction:column;gap:.5rem}
 #dlgEdit:has(.dlg-wa){max-width:min(600px,92vw)}
+
+/* Data diri / foto KTP */
+.sub-judul{font-size:1rem;margin:1rem 0 .5rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.ktp-box{border:2px dashed var(--line);border-radius:12px;min-height:90px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8fafc}
+.ktp-box img{width:100%;display:block}
+.ktp-msg{padding:.8rem;text-align:center;font-size:.85rem;color:#64748b}
+.data-diri-card details summary{list-style:none;cursor:pointer;margin-top:.4rem}
+.data-diri-card details summary::-webkit-details-marker{display:none}
+.data-diri-card details[open] summary{display:none}
+.form-data-diri{margin-top:.6rem}
+.fs-kontrak{border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem .8rem;margin:.4rem 0 .9rem}
+.fs-kontrak legend{font-weight:700;font-size:.9rem;padding:0 .3rem}
+.badge.warn{background:#fef3c7;color:#92400e}
+.fs-kontrak{grid-column:1/-1}

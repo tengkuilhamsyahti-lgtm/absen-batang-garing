@@ -138,13 +138,13 @@ async function urlFotoBanyak(paths: string[]) {
   return map;
 }
 // Simpan foto JPEG (data URL) ke bucket "foto". Mengembalikan path, atau null bila tidak ada foto.
-async function simpanJpeg(dataUrl: unknown, path: string, maxByte = 3 * 1024 * 1024): Promise<string | null> {
+async function simpanJpeg(dataUrl: unknown, path: string, maxByte = 3 * 1024 * 1024, bucket = "foto"): Promise<string | null> {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl ?? ""));
   if (!m) return null;
   const bin = Uint8Array.from(atob(m[1]), (ch) => ch.charCodeAt(0));
   if (bin.length > maxByte) gagal("Ukuran foto terlalu besar.");
   if (bin[0] !== 0xff || bin[1] !== 0xd8) gagal("Format foto tidak dikenali.");
-  const up = await db.storage.from("foto").upload(path, bin, { contentType: "image/jpeg" });
+  const up = await db.storage.from(bucket).upload(path, bin, { contentType: "image/jpeg" });
   if (up.error) gagal("Foto gagal disimpan.");
   return path;
 }
@@ -177,6 +177,25 @@ const cekEmail = (v: unknown) => {
   const x = String(v ?? "").trim().toLowerCase().slice(0, 120);
   return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(x) ? x : null;
 };
+// ---------- data diri (dasar kontrak kerja) ----------
+const cekNik = (v: unknown) => { const x = String(v ?? "").replace(/\D/g, ""); return x.length === 16 ? x : null; };
+const cekRekening = (v: unknown) => { const x = String(v ?? "").replace(/[\s.-]/g, ""); return /^\d{6,20}$/.test(x) ? x : null; };
+const dataLengkap = (p: any) => !!(p.nik && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
+// Validasi data diri dari pegawai. Foto KTP wajib bila belum pernah diunggah.
+async function bacaDataDiri(b: any, pid: number | null, adaKtp: boolean) {
+  const nik = cekNik(b.nik);
+  if (!nik) gagal("NIK harus 16 angka sesuai KTP. Jika kolom NIK tidak terlihat, muat ulang halaman.");
+  const dup = await q(db.from("pegawai").select("id").eq("nik", nik).limit(1));
+  if (dup.length && dup[0].id !== pid) gagal("NIK ini sudah terdaftar atas pegawai lain. Hubungi admin.");
+  const nama_bank = teks(b.nama_bank, 40);
+  if (nama_bank.length < 2) gagal("Isi nama bank rekening Anda (contoh: BRI, BCA, Mandiri).");
+  const no_rekening = cekRekening(b.no_rekening);
+  if (!no_rekening) gagal("Nomor rekening tidak valid (6–20 angka).");
+  if (!adaKtp && !/^data:image\/jpeg;base64,/.test(String(b.foto_ktp ?? ""))) gagal("Foto KTP belum diambil.");
+  return { nik, nama_bank, no_rekening };
+}
+const simpanKtp = (dataUrl: unknown, pid: number) => simpanJpeg(dataUrl, `ktp/${pid}_${acak(6)}.jpg`, 2 * 1024 * 1024, "dokumen");
+
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const tambahHari = (tgl: string, n: number) => { const d = new Date(tgl + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -340,6 +359,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const email = b.email === undefined ? null : cekEmail(b.email);
     if (b.email !== undefined && !email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
     const h = typeof b.device === "string" && /^[a-f0-9]{48}$/.test(b.device) ? await sha256(b.device) : null;
+    const dd = await bacaDataDiri(b, null, false);
     const wajah = vektorWajah(b.wajah);
     if (cekWajahAktif(s)) {
       if (!b.setuju_wajah) gagal("Centang persetujuan penyimpanan foto wajah.");
@@ -348,9 +368,11 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const otomatis = s.daftar_otomatis === "1";
     const kode = await kodeBaru();
     const p = await q(db.from("pegawai").insert({
-      nama, no_hp: hp, email, kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: h ? namaPerangkat(c.ua) : null, device_at: h ? new Date().toISOString() : null,
+      nama, no_hp: hp, email, ...dd, data_diri_at: new Date().toISOString(), kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: h ? namaPerangkat(c.ua) : null, device_at: h ? new Date().toISOString() : null,
       wajah, wajah_at: wajah ? new Date().toISOString() : null,
     }).select().single());
+    const ktp = await simpanKtp(b.foto_ktp, p.id).catch(() => null);
+    if (ktp) await q(db.from("pegawai").update({ foto_ktp: ktp }).eq("id", p.id));
     if (wajah) {
       const fw = await simpanJpeg(b.foto_wajah, `wajah/${p.id}_${acak(4)}.jpg`, 1024 * 1024).catch(() => null);
       if (fw) await q(db.from("pegawai").update({ foto_wajah: fw }).eq("id", p.id));
@@ -385,7 +407,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const jatah = Math.max(0, +(s.jatah_libur || 2));
     return {
       serverMs: Date.now(), tz: TZ, hari_ini: n.tgl,
-      pegawai: { nama: p.nama, email: p.email || null }, absen, ada_hari_ini: !!hariIni, riwayat,
+      pegawai: { nama: p.nama, email: p.email || null, no_hp: p.no_hp || "", data_lengkap: dataLengkap(p), ada_ktp: !!p.foto_ktp, nama_bank: p.nama_bank || "" }, absen, ada_hari_ini: !!hariIni, riwayat,
       shift: shiftPegawai(s, p, n.tgl), toleransi: +(s.toleransi_menit || 0),
       lokasi: s.lokasi_lat && s.lokasi_lng ? { nama: s.lokasi_nama, lat: +s.lokasi_lat, lng: +s.lokasi_lng, radius: +s.lokasi_radius } : null,
       wajib_lokasi: s.wajib_lokasi === "1", wajib_foto: s.wajib_foto === "1", nama_tempat: s.lokasi_nama || s.nama_instansi,
@@ -400,6 +422,26 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     if (!email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
     await q(db.from("pegawai").update({ email }).eq("id", p.id));
     return { pesan: "Email tersimpan. Laporan absen mingguan akan dikirim ke " + email + " setiap Senin pagi.", email };
+  },
+
+  // Pegawai lama melengkapi data diri untuk kontrak kerja (NIK, email, HP, rekening, foto KTP).
+  async simpan_data_diri(b, c) {
+    const p = await pegawaiDariSesi(b, c.ua);
+    const email = cekEmail(b.email);
+    if (!email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
+    const hp = String(b.no_hp ?? "").replace(/[^0-9+]/g, "");
+    if (!/^(\+62|62|0)8\d{7,12}$/.test(hp)) gagal("Nomor HP/WhatsApp tidak valid. Contoh: 081234567890");
+    const baruKtp = /^data:image\/jpeg;base64,/.test(String(b.foto_ktp ?? ""));
+    const dd = await bacaDataDiri(b, p.id, !!p.foto_ktp);
+    const upd: Record<string, unknown> = { email, no_hp: hp, ...dd, data_diri_at: new Date().toISOString() };
+    if (baruKtp) {
+      const ktp = await simpanKtp(b.foto_ktp, p.id);
+      if (!ktp) gagal("Foto KTP gagal disimpan. Coba lagi.");
+      upd.foto_ktp = ktp;
+      if (p.foto_ktp) await db.storage.from("dokumen").remove([p.foto_ktp]);
+    }
+    await q(db.from("pegawai").update(upd).eq("id", p.id));
+    return { pesan: "Data diri tersimpan. Terima kasih! Data ini dipakai admin untuk membuat kontrak kerja." };
   },
 
   // Error yang terjadi di HP pegawai (JavaScript / kamera / pengenal wajah), dicatat untuk diagnosa.
@@ -543,7 +585,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       akhir = new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
     }
     const [pegawai, absensi, s] = await Promise.all([
-      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at,sabtu_penuh,email").order("nama")),
+      q(db.from("pegawai").select("id,nama,nip,no_hp,kode,device_info,device_at,aktif,pending,created_at,foto_wajah,wajah_at,sabtu_penuh,email,nik,nama_bank,no_rekening,foto_ktp,data_diri_at").order("nama")),
       q(db.from("absensi").select("*").gte("tanggal", awal).lte("tanggal", akhir).order("tanggal")),
       pengaturan(),
     ]);
@@ -566,8 +608,9 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
       }
       case "setujui": await q(db.from("pegawai").update({ aktif: true, pending: false }).eq("id", id).eq("pending", true)); return { pesan: "Pendaftaran disetujui. Pegawai sudah bisa absen." };
       case "tolak": {
-        const pw = await q(db.from("pegawai").select("foto_wajah").eq("id", id).eq("pending", true).maybeSingle());
+        const pw = await q(db.from("pegawai").select("foto_wajah,foto_ktp").eq("id", id).eq("pending", true).maybeSingle());
         if (pw?.foto_wajah) await db.storage.from("foto").remove([pw.foto_wajah]);
+        if (pw?.foto_ktp) await db.storage.from("dokumen").remove([pw.foto_ktp]);
         await q(db.from("pegawai").delete().eq("id", id).eq("pending", true));
         return { pesan: "Pendaftaran ditolak dan dihapus." };
       }
@@ -578,18 +621,31 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         await q(db.from("pegawai").update({ wajah: null, foto_wajah: null, wajah_at: null, wajah_tambahan: [] }).eq("id", id));
         return { pesan: "Acuan wajah dihapus. Selfie absen berikutnya akan menjadi acuan wajah baru." };
       }
+      case "ktp": {
+        const p = await q(db.from("pegawai").select("foto_ktp").eq("id", id).maybeSingle());
+        if (!p?.foto_ktp) gagal("Pegawai ini belum mengunggah foto KTP.");
+        const { data } = await db.storage.from("dokumen").createSignedUrl(p.foto_ktp, 300);
+        if (!data?.signedUrl) gagal("Foto KTP tidak ditemukan.");
+        return { url: data!.signedUrl };
+      }
       case "kode_baru": { const k = await kodeBaru(); await q(db.from("pegawai").update({ kode: k }).eq("id", id)); return { pesan: `Kode absen baru: ${k}. Kode lama tidak bisa dipakai lagi.` }; }
       case "ubah": {
         if (!nama) gagal("Nama wajib diisi.");
         const em = String(b.email ?? "").trim() ? cekEmail(b.email) : null;
         if (String(b.email ?? "").trim() && !em) gagal("Alamat email tidak valid.");
-        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, email: em, aktif: !!b.aktif, sabtu_penuh: !!b.sabtu_penuh }).eq("id", id));
+        const nik = String(b.nik ?? "").trim() ? cekNik(b.nik) : null;
+        if (String(b.nik ?? "").trim() && !nik) gagal("NIK harus 16 angka.");
+        if (nik) { const dup = await q(db.from("pegawai").select("id").eq("nik", nik).neq("id", id).limit(1)); if (dup.length) gagal("NIK ini sudah dipakai pegawai lain."); }
+        const rek = String(b.no_rekening ?? "").trim() ? cekRekening(b.no_rekening) : null;
+        if (String(b.no_rekening ?? "").trim() && !rek) gagal("Nomor rekening tidak valid (6–20 angka).");
+        await q(db.from("pegawai").update({ nama, nip, no_hp: hp, email: em, nik, nama_bank: teks(b.nama_bank, 40) || null, no_rekening: rek, aktif: !!b.aktif, sabtu_penuh: !!b.sabtu_penuh }).eq("id", id));
         if (!b.aktif) await q(db.from("sesi").delete().eq("peran", "pegawai").eq("ref_id", id));
         return { pesan: `Data ${nama} disimpan.` };
       }
       case "hapus": {
         const rows = await q(db.from("absensi").select("foto_masuk,foto_pulang").eq("pegawai_id", id));
-        const pw = await q(db.from("pegawai").select("foto_wajah").eq("id", id).maybeSingle());
+        const pw = await q(db.from("pegawai").select("foto_wajah,foto_ktp").eq("id", id).maybeSingle());
+        if (pw?.foto_ktp) await db.storage.from("dokumen").remove([pw.foto_ktp]);
         const f = [...rows.flatMap((r: any) => [r.foto_masuk, r.foto_pulang]), pw?.foto_wajah].filter(Boolean);
         for (let i = 0; i < f.length; i += 100) await db.storage.from("foto").remove(f.slice(i, i + 100));
         await q(db.from("pegawai").delete().eq("id", id));

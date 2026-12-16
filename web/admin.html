@@ -9,7 +9,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -509,6 +509,7 @@ async function unduh(d0, denganFoto) {
 }
 
 // ================= PEGAWAI =================
+const dataLengkap = p => !!(p.nik && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
 async function halPegawai(editId) {
   loading('pegawai');
   const d = await A('admin_data', { bulan: 0, foto_wajah: true }).catch(err => { toast(err.message, 'err'); return null; });
@@ -535,6 +536,13 @@ async function halPegawai(editId) {
           <label>NIP / No. Pegawai<input name="nip" value="${e(ed.nip)}"></label>
           <label>No. HP / WA<input name="no_hp" type="tel" value="${e(ed.no_hp)}"></label>
           <label>Email (laporan mingguan)<input name="email" type="email" value="${e(ed.email)}" placeholder="nama@gmail.com"></label>
+          <fieldset class="fs-kontrak"><legend>🔒 Data kontrak kerja</legend>
+            <label>NIK<input name="nik" inputmode="numeric" maxlength="20" value="${e(ed.nik)}"></label>
+            <div class="grid2"><label>Nama bank<input name="nama_bank" maxlength="40" value="${e(ed.nama_bank)}"></label>
+              <label>No. rekening<input name="no_rekening" inputmode="numeric" maxlength="25" value="${e(ed.no_rekening)}"></label></div>
+            ${ed.foto_ktp ? `<button type="button" class="btn small" data-ktp="${ed.id}" data-nama="${e(ed.nama)}">🪪 Lihat foto KTP</button>` : '<p class="muted small">Belum ada foto KTP. Pegawai mengunggahnya dari halaman absen.</p>'}
+            ${ed.data_diri_at ? `<p class="muted small">Diisi pegawai: ${tglTampil(ed.data_diri_at)}</p>` : ''}
+          </fieldset>
           <label>Kode absen<input value="${e(ed.kode)}" disabled></label>
           <label class="check"><input type="checkbox" name="aktif" ${ed.aktif ? 'checked' : ''}> Pegawai aktif</label>
           <label class="check"><input type="checkbox" name="sabtu_penuh" ${ed.sabtu_penuh ? 'checked' : ''}> Sabtu masuk penuh (${SHP[0]}–${SHP[1]}, pagi sampai malam)</label>
@@ -547,9 +555,12 @@ async function halPegawai(editId) {
           <label>No. HP / WA<input name="no_hp" type="tel" inputmode="tel"></label>
           <p class="muted small">Kode absen 6 angka dibuat otomatis. Berikan kode itu ke pegawai untuk masuk.</p>
           <button class="btn primary">Tambah</button></form>`}</div>
-      <div class="card"><h2>Daftar Pegawai (${list.length})</h2><div class="table-wrap"><table class="list">
+      <div class="card"><div class="row-between"><h2>Daftar Pegawai (${list.length})</h2>
+        <button type="button" class="btn small" id="btnDataPeg">${ikon('dl')} Data kontrak (Excel)</button></div>
+        <p class="muted small">Data kontrak lengkap: ${list.filter(dataLengkap).length} dari ${list.length} pegawai.</p>
+        <div class="table-wrap"><table class="list">
         <thead><tr><th>Nama</th><th>NIP</th><th>No. HP</th><th>Kode Absen</th><th>Wajah</th><th>HP Terdaftar</th><th>Status</th><th></th></tr></thead><tbody>
-        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td><div>${e(p.nama)}</div><small class="${p.email ? 'muted' : 'txt-bad'}">${p.email ? e(p.email) : 'belum isi email'}</small></td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
+        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td><div>${e(p.nama)}</div><small class="${p.email ? 'muted' : 'txt-bad'}">${p.email ? e(p.email) : 'belum isi email'}</small><br>${dataLengkap(p) ? '<span class="badge ok">📄 Data kontrak lengkap</span>' : '<span class="badge warn">📄 Data kontrak belum lengkap</span>'}${p.foto_ktp ? ` <button class="btn small" data-ktp="${p.id}" data-nama="${e(p.nama)}">🪪 KTP</button>` : ''}</td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
           <td><span class="kode-sel">${e(p.kode)}</span><br><button class="btn small" data-a="kode_baru" data-id="${p.id}" data-nama="${e(p.nama)}">Kode baru</button></td>
           <td>${p.wajah_at ? `<div class="wajah-cell">${fotoAcuan(p, d.foto)}<button class="btn small danger" data-a="reset_wajah" data-id="${p.id}" data-nama="${e(p.nama)}">Reset wajah</button></div>`
             : '<span class="badge" title="Selfie absen berikutnya akan menjadi acuan wajah">Belum ada</span>'}</td>
@@ -568,6 +579,24 @@ async function halPegawai(editId) {
     hapus: n => `Hapus ${n} beserta SEMUA data absen dan fotonya? Tidak bisa dibatalkan.`,
   };
   root.querySelectorAll('.thumb').forEach(b => b.onclick = () => lihatFoto(b.dataset.foto, b.dataset.judul));
+  root.querySelectorAll('[data-ktp]').forEach(b => b.onclick = async () => {
+    try { const x = await A('admin_pegawai', { aksi: 'ktp', id: +b.dataset.ktp }); lihatFoto(x.url, 'KTP · ' + b.dataset.nama); } catch (err) { toast(err.message, 'err'); }
+  });
+  document.getElementById('btnDataPeg').onclick = async function () {
+    this.disabled = true;
+    try {
+      await muatSkrip('vendor/xlsx.full.min.js');
+      const rows = [['No', 'Nama', 'NIK', 'No. HP / WA', 'Email', 'Nama Bank', 'No. Rekening', 'Foto KTP', 'Status', 'Terdaftar', 'Data diisi']];
+      list.forEach((p, i) => rows.push([i + 1, p.nama, p.nik || '', p.no_hp || '', p.email || '', p.nama_bank || '', p.no_rekening || '', p.foto_ktp ? 'Ada' : 'Belum', p.aktif ? 'Aktif' : 'Nonaktif', tglTampil(p.created_at), tglTampil(p.data_diri_at)]));
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [4, 28, 20, 16, 28, 14, 20, 9, 9, 12, 12].map(w => ({ wch: w }));
+      // NIK dan rekening disimpan sebagai teks agar angka panjangnya tidak berubah.
+      for (let r = 1; r < rows.length; r++) for (const c of [2, 3, 6]) { const a = XLSX.utils.encode_cell({ r, c }); if (ws[a]) ws[a].t = 's'; }
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data Pegawai');
+      XLSX.writeFile(wb, `Data-Kontrak-Pegawai-${aman(BG.C.NAMA).replace(/ /g, '-')}-${d.hari_ini}.xlsx`);
+    } catch (err) { toast(err.message, 'err'); }
+    this.disabled = false;
+  };
   root.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
     if (TANYA[a] && !confirm(TANYA[a](b.dataset.nama))) return;
