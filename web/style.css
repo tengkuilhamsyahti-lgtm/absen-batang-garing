@@ -259,6 +259,7 @@ dialog .btn{width:100%}
 .badge.shift-m{background:#ede9fe;color:#5b21b6}.badge.shift-s{background:#fef9c3;color:#854d0e}
 .flag{display:inline-flex;align-items:center;gap:.2rem;font-size:.72rem;font-weight:700;color:#b91c1c;background:var(--red-soft);padding:.1rem .45rem;border-radius:99px;margin-top:.15rem;cursor:help}
 .act{display:flex;gap:.4rem}.act form{margin:0}
+.act-k{flex-wrap:wrap;justify-content:flex-end}
 .pending-card{border-color:#fde68a;background:#fffdf5}
 .mode-admin .share code{font-size:.92rem}
 
@@ -428,6 +429,7 @@ label.check.setuju input{margin-top:.2rem}
 .ttd-box{position:relative;border:2px dashed var(--line);border-radius:12px;background:#fff;height:170px;touch-action:none}
 .ttd-box canvas{width:100%;height:100%;display:block;touch-action:none}
 .ttd-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;pointer-events:none;font-size:.9rem}
+.esign-note{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:12px;padding:.75rem .9rem;font-size:.88rem;line-height:1.45;margin:.2rem 0 .9rem}
 .kontrak-card{border-color:#93c5fd;background:#eff6ff}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;line-height:1.45}
 .alert.small{font-size:.85rem}
@@ -435,3 +437,7 @@ label.check.setuju input{margin-top:.2rem}
 textarea{display:block;width:100%;padding:.7rem .85rem;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-weight:500;margin-top:.35rem;background:#fff;color:var(--text);resize:vertical}
 textarea:focus{outline:none;border-color:var(--brand)}
 textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;line-height:1.45}
+
+.peringatan-kontrak{background:#fef2f2;border:2px solid #dc2626;color:#991b1b;border-radius:12px;padding:.85rem 1rem;margin:.3rem 0 1rem;font-weight:700;line-height:1.45;font-size:.92rem}
+.peringatan-kontrak strong{display:block;font-size:1.05rem;letter-spacing:.5px;margin-bottom:.25rem}
+.peringatan-kontrak span{display:block;font-weight:500;margin-top:.35rem;color:#7f1d1d}

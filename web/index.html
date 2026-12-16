@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -86,6 +86,11 @@ const BANK = ['BRI', 'BCA', 'Mandiri', 'BNI', 'BSI', 'BTN', 'Bank Sumut', 'CIMB 
 function isianDataDiri(v = {}, adaKtp = false) {
   return `
     <label>NIK (16 angka sesuai KTP)<input name="nik" required inputmode="numeric" autocomplete="off" maxlength="20" placeholder="1207xxxxxxxxxxxx" value="${e(v.nik)}"></label>
+    <div class="grid2">
+      <label>Tempat lahir<input name="tempat_lahir" required minlength="2" maxlength="60" placeholder="sesuai KTP" value="${e(v.tempat_lahir)}"></label>
+      <label>Tanggal lahir<input name="tgl_lahir" type="date" required min="1940-01-01" max="2012-12-31" value="${e(v.tgl_lahir)}"></label>
+    </div>
+    <label>Jenis kelamin<select name="jenis_kelamin" required><option value="">Pilih…</option><option value="L" ${v.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select></label>
     <label>Alamat lengkap sesuai KTP<textarea name="alamat" required minlength="8" maxlength="200" rows="2" placeholder="Jalan, RT/RW, desa/kelurahan, kecamatan, kota">${e(v.alamat)}</textarea></label>
     <div class="grid2">
       <label>Nama bank<input name="nama_bank" required list="dlBank" maxlength="40" placeholder="BRI / BCA / …" value="${e(v.nama_bank)}"></label>
@@ -97,6 +102,7 @@ function isianDataDiri(v = {}, adaKtp = false) {
     <div class="ktp-box"><img id="imgKtp" alt="Foto KTP" hidden>
       <div class="ktp-msg" id="msgKtp">${adaKtp ? '✓ Foto KTP sudah tersimpan. Ambil ulang hanya jika ingin mengganti.' : 'Foto KTP asli, seluruh kartu terlihat dan tulisannya terbaca jelas.'}</div></div>
     <label class="btn block" style="margin:.4rem 0 .8rem">🪪 ${adaKtp ? 'Ganti foto KTP' : 'Ambil foto KTP'}<input type="file" accept="image/*" capture="environment" id="fileKtp" hidden></label>
+    <label class="check setuju"><input type="checkbox" name="sesuai_ktp" required> <span>Saya menyatakan nama, NIK, tempat dan tanggal lahir, jenis kelamin, serta alamat yang saya isi <b>sama persis dengan KTP</b> saya. Data yang tidak sesuai dapat membatalkan kontrak kerja.</span></label>
     <label class="check setuju"><input type="checkbox" name="setuju_data" required> Saya setuju data diri ini (NIK, rekening, foto KTP) disimpan ${e(BG.C.NAMA)} untuk pembuatan kontrak kerja dan hanya bisa dilihat admin.</label>`;
 }
 // Foto KTP diperkecil (maks 1600 px) dan dijadikan JPEG agar ringan dikirim.
@@ -121,12 +127,16 @@ function pasangKtp() {
     src.src = URL.createObjectURL(file);
   });
 }
-const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null });
+const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null });
 function cekDataDiri(v, wajibKtp) {
   if (v.nik.length !== 16) return 'NIK harus 16 angka. Periksa lagi sesuai KTP.';
+  if (v.tempat_lahir.length < 2) return 'Isi tempat lahir sesuai KTP.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.tgl_lahir)) return 'Isi tanggal lahir sesuai KTP.';
+  if (!['L', 'P'].includes(v.jenis_kelamin)) return 'Pilih jenis kelamin.';
   if (v.alamat.length < 8) return 'Isi alamat lengkap sesuai KTP.';
   if (!/^\d{6,20}$/.test(v.no_rekening)) return 'Nomor rekening harus berisi angka saja (6–20 angka).';
   if (wajibKtp && !v.foto_ktp) return 'Ambil foto KTP dulu.';
+  if (!v.sesuai_ktp) return 'Centang pernyataan bahwa data sudah sesuai KTP.';
   return '';
 }
 
@@ -144,11 +154,12 @@ function tampilDaftar(pesan, v = {}) {
       <p class="muted">Data Anda akan dikirim ke admin ${e(BG.C.NAMA)}.</p>
       ${pesan ? `<div class="alert err">${e(pesan)}</div>` : ''}
       <form id="fDaftar">
-        <label>Nama lengkap<input name="nama" required minlength="3" autocomplete="name" value="${e(v.nama)}"></label>
+        <label>Nama lengkap sesuai KTP<input name="nama" required minlength="3" autocomplete="name" value="${e(v.nama)}"></label>
         <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" autocomplete="tel" value="${e(v.no_hp)}"></label>
         <label>Email<input name="email" type="email" inputmode="email" required placeholder="nama@gmail.com" autocomplete="email" value="${e(v.email)}"></label>
         <p class="muted small" style="margin-top:-.4rem">Laporan absen mingguan (telat, tidak masuk, lupa absen) dikirim ke email ini setiap Senin.</p>
         <h3 class="sub-judul">Data untuk kontrak kerja</h3>
+        <div class="peringatan-kontrak" role="alert"><strong>⚠️ PERINGATAN</strong>PENGISIAN DATA INI BERKAITAN DENGAN KONTRAK KERJA. WAJIB DIBACA DAN DIISI DENGAN SERIUS.<span>Isi semua data sama persis dengan KTP. Data yang salah atau tidak sesuai KTP dapat membatalkan kontrak kerja.</span></div>
         ${isianDataDiri(v)}
         <div id="secWajah"><span class="lbl-text">Foto wajah</span>
         <div class="cam cam-daftar"><video id="vWajah" playsinline autoplay muted hidden></video><canvas id="cWajah" hidden></canvas>
@@ -257,7 +268,7 @@ function tampilSelesaiDaftar(r) {
 }
 
 // ================= DAFTAR ULANG & KONTRAK =================
-// Langkah 1: data diri · Langkah 2: baca kontrak + peraturan, tanda tangan, setuju · Langkah 3: selesai (PDF ke email).
+// Langkah 1: data diri sesuai KTP · Langkah 2: baca kontrak + peraturan, klik Setuju (tanda tangan elektronik) · Langkah 3: selesai (menunggu persetujuan pemilik, lalu PDF dikirim ke email).
 function kerangkaDU(langkah, isi) {
   setMode('auth');
   const L = ['Data diri', 'Kontrak', 'Selesai'];
@@ -276,9 +287,11 @@ async function tampilDaftarUlang(pesan) {
   catch (err) { isiDataDiri = false; if (err.sesi) { keluarSesi(); return tampilLogin(); } return muatUlang(err.message, 'err'); }
   kerangkaDU(1, `
     <h2>Daftar ulang · ${e(v.nama)}</h2>
+    <div class="peringatan-kontrak" role="alert"><strong>⚠️ PERINGATAN</strong>PENGISIAN DATA INI BERKAITAN DENGAN KONTRAK KERJA. WAJIB DIBACA DAN DIISI DENGAN SERIUS.<span>Isi semua data sama persis dengan KTP. Data yang salah atau tidak sesuai KTP dapat membatalkan kontrak kerja.</span></div>
     <p class="muted">Periksa dan lengkapi data diri kamu. Data ini menjadi dasar kontrak kerja.</p>
     ${pesan ? `<div class="alert err">${e(pesan)}</div>` : ''}
     <form id="fDU">
+      <label>Nama lengkap sesuai KTP<input name="nama" required minlength="3" maxlength="80" autocomplete="name" value="${e(v.nama)}"></label>
       <label>Email<input name="email" type="email" inputmode="email" autocomplete="email" required placeholder="nama@gmail.com" value="${e(v.email)}"></label>
       <p class="muted small" style="margin-top:-.4rem">Kontrak PDF dan laporan absen mingguan dikirim ke email ini.</p>
       <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" value="${e(v.no_hp)}"></label>
@@ -294,7 +307,7 @@ async function tampilDaftarUlang(pesan) {
     if (salah) return toast(salah, 'err');
     const bt = document.getElementById('btnDU1'); bt.disabled = true; bt.textContent = 'Menyimpan…';
     try {
-      await api('simpan_data_diri', { token: TOKEN, device: DEV, email: fd.email, no_hp: fd.no_hp, ...dd });
+      await api('simpan_data_diri', { token: TOKEN, device: DEV, nama: fd.nama, email: fd.email, no_hp: fd.no_hp, ...dd });
       KTP = ''; tampilKontrak();
     } catch (err) { if (err.sesi) { keluarSesi(); return tampilLogin(); } bt.disabled = false; bt.textContent = 'Lanjut: baca kontrak'; toast(err.message, 'err'); }
   };
@@ -313,50 +326,35 @@ async function tampilKontrak() {
       <h3>Peraturan Kerja ${e(k.tempat)}</h3><div class="kontrak-aturan">${e(k.peraturan).replace(/\n/g, '<br>')}</div>
     </div>
     <p class="muted small" id="kGeser">⬇️ Geser sampai bawah untuk melanjutkan.</p>
-    <label class="check setuju"><input type="checkbox" id="kSetuju" disabled> <span>Saya sudah membaca, memahami, dan menyetujui kontrak kerja serta peraturan kerja ${e(k.tempat)}.</span></label>
-    <span class="lbl-text">Tanda tangan kamu</span>
-    <div class="ttd-box"><canvas id="ttd"></canvas><span class="ttd-ph" id="ttdPh">Tanda tangan di sini dengan jari</span></div>
-    <div class="row-between" style="margin:.3rem 0 .9rem"><span class="muted small">${e(D && D.pegawai ? D.pegawai.nama : '')}</span><button type="button" class="btn small" id="ttdHapus">Ulangi tanda tangan</button></div>
-    <button class="btn primary big block" id="btnSetuju" disabled>✍️ Setuju & tanda tangan</button>
+    <label class="check setuju"><input type="checkbox" id="kSetuju" disabled> <span>Saya sudah membaca, memahami, dan menyetujui kontrak kerja serta peraturan kerja ${e(k.tempat)}, dan data diri saya sesuai KTP.</span></label>
+    <div class="esign-note">✍️ Dengan menekan <b>Setuju</b>, kamu menandatangani kontrak ini secara <b>elektronik</b>. Tanda tangan elektronik mencatat nama, ID Staf, waktu, dan perangkat kamu, dan berlaku sama seperti tanda tangan basah.</div>
+    <button class="btn primary big block" id="btnSetuju" disabled>✍️ Setuju & tanda tangani secara elektronik</button>
     <button class="btn ghost block" id="btnKembaliDU" style="margin-top:.6rem">Kembali ke data diri</button>`);
   const $ = id => document.getElementById(id);
   const baca = $('kBaca'), cek = $('kSetuju'), btn = $('btnSetuju');
-  let sudahBaca = false, ada = false;
-  const perbarui = () => { btn.disabled = !(sudahBaca && cek.checked && ada); };
+  let sudahBaca = false;
+  const perbarui = () => { btn.disabled = !(sudahBaca && cek.checked); };
   const cekBaca = () => { if (baca.scrollTop + baca.clientHeight >= baca.scrollHeight - 30) { sudahBaca = true; cek.disabled = false; $('kGeser').hidden = true; perbarui(); } };
   baca.addEventListener('scroll', cekBaca); setTimeout(cekBaca, 100);
   cek.onchange = perbarui;
-  // Kanvas tanda tangan
-  const cv = $('ttd'), ctx = cv.getContext('2d');
-  const siapkan = () => { const r = cv.getBoundingClientRect(), k2 = window.devicePixelRatio || 1; cv.width = r.width * k2; cv.height = r.height * k2; ctx.setTransform(k2, 0, 0, k2, 0, 0); ctx.lineWidth = 2.4; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f172a'; };
-  siapkan();
-  let gambar = false, lx = 0, ly = 0;
-  const titik = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
-  cv.addEventListener('pointerdown', ev => { gambar = true; cv.setPointerCapture(ev.pointerId); [lx, ly] = titik(ev); ev.preventDefault(); });
-  cv.addEventListener('pointermove', ev => { if (!gambar) return; const [x, y] = titik(ev); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x, y); ctx.stroke(); lx = x; ly = y; if (!ada) { ada = true; $('ttdPh').hidden = true; perbarui(); } });
-  const stop = () => { gambar = false; };
-  cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop);
-  $('ttdHapus').onclick = () => { siapkan(); ada = false; $('ttdPh').hidden = false; perbarui(); };
   $('btnKembaliDU').onclick = () => tampilDaftarUlang();
   btn.onclick = async () => {
-    btn.disabled = true; btn.textContent = 'Membuat kontrak PDF…';
-    // Tanda tangan dipotong ke area yang berisi coretan, latar transparan.
-    const ttd = cv.toDataURL('image/png');
+    btn.disabled = true; btn.textContent = 'Menandatangani kontrak…';
     try {
-      const r = await api('kontrak_setuju', { token: TOKEN, device: DEV, setuju: true, ttd });
+      const r = await api('kontrak_setuju', { token: TOKEN, device: DEV, setuju: true });
       isiDataDiri = false;
       kerangkaDU(3, `
-        <div class="done-box" style="margin-bottom:1rem">✓ Kontrak kerja disetujui</div>
+        <div class="done-box" style="margin-bottom:1rem">✓ Kontrak sudah kamu tanda tangani secara elektronik</div>
         <h2>Terima kasih!</h2>
         ${r.id_staf ? `<p class="muted" style="margin-bottom:.2rem">Nomor ID Staf kamu</p><div class="kode-besar">${e(r.id_staf)}</div>
         <p class="muted small">Simpan nomor ini. ID Staf dipakai sebagai pengenal kamu di semua sistem ${e(BG.C.NAMA)}, seperti absensi, penggajian, dan kasir.</p>` : ''}
         <p>${e(r.pesan)}</p>
-        ${r.terkirim ? '<p class="muted small">Belum masuk? Cek folder Spam / Promosi di email kamu.</p>' : ''}
+        <p class="muted small">Setelah pemilik ikut menyetujui, salinan kontrak PDF dikirim ke ${e(r.email || 'email kamu')}. Cek juga folder Spam / Promosi.</p>
         <button class="btn primary big block" id="btnSelesaiDU">Kembali ke absen</button>`);
       document.getElementById('btnSelesaiDU').onclick = () => muatHome();
     } catch (err) {
       if (err.sesi) { keluarSesi(); return tampilLogin(); }
-      btn.disabled = false; btn.textContent = '✍️ Setuju & tanda tangan'; toast(err.message, 'err');
+      btn.disabled = false; btn.textContent = '✍️ Setuju & tanda tangani secara elektronik'; toast(err.message, 'err');
     }
   };
 }
@@ -437,7 +435,7 @@ function renderHome(flash, tipe = 'ok') {
     </section>
     ${D.kontrak && D.kontrak.wajib ? `<section class="panel email-card kontrak-card">
       <h2>📝 Daftar ulang & kontrak kerja ${e(D.kontrak.periode)}</h2>
-      <p class="muted small">Semua staf wajib daftar ulang: isi data diri, baca kontrak dan peraturan kerja, lalu tanda tangan. Salinan kontrak (PDF) dikirim otomatis ke email kamu.</p>
+      <p class="muted small">Semua staf wajib daftar ulang: isi data diri sesuai KTP, baca kontrak dan peraturan kerja, lalu klik Setuju sebagai tanda tangan elektronik. Setelah disetujui pemilik, salinan kontrak (PDF) dikirim ke email kamu.</p>
       <button class="btn primary big block" id="btnDaftarUlang">Daftar ulang sekarang</button>
     </section>` : ''}
     <section class="panel">

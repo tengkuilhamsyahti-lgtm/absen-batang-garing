@@ -8,6 +8,8 @@ export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan d
 2. Nama: {nama}
    ID Staf: {id_staf}
    NIK: {nik}
+   Tempat/Tgl. Lahir: {ttl}
+   Jenis Kelamin: {jenis_kelamin}
    Alamat: {alamat}
    No. HP: {no_hp}
    Email: {email}
@@ -37,7 +39,7 @@ Pasal 7 - Berakhirnya Perjanjian
 Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau apabila PIHAK KEDUA melakukan pelanggaran berat terhadap peraturan kerja. Pihak yang ingin mengakhiri perjanjian lebih awal wajib memberi tahu paling lambat 14 hari sebelumnya.
 
 Pasal 8 - Penutup
-Hal-hal yang belum diatur dalam perjanjian ini diselesaikan secara musyawarah. Perjanjian ini disetujui secara elektronik oleh PIHAK KEDUA melalui aplikasi absensi {tempat} dan berlaku sejak tanggal persetujuan.`;
+Hal-hal yang belum diatur dalam perjanjian ini diselesaikan secara musyawarah. PIHAK KEDUA menyatakan bahwa data diri di atas sesuai dengan KTP. Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
 
 export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk dan absen pulang melalui aplikasi dengan selfie di lokasi.
 2. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan berulang akan mendapat teguran.
@@ -61,10 +63,12 @@ export const hariTglPanjang = (t: string) => `${HARI_PANJANG[new Date(t.slice(0,
 export const isiTemplate = (t: string, v: Record<string, string>) =>
   String(t || "").replace(/\{(\w+)\}/g, (m, k) => (k in v ? (v[k] || "-") : m));
 
+export type TtdElektronik = { nama: string; waktu: string; kode: string };
 export type DataPdf = {
   tempat: string; judul: string; periode: string; kontrak: string; peraturan: string;
   pemilik: string; nama: string; tanggal: string; waktu: string; id: string; ip?: string;
-  ttd?: Uint8Array | null; logo?: Uint8Array | null; contoh?: boolean;
+  // Tanda tangan elektronik: tt1 = PIHAK PERTAMA (pemilik), tt2 = PIHAK KEDUA (staf). Null = belum.
+  tt1?: TtdElektronik | null; tt2?: TtdElektronik | null; logo?: Uint8Array | null; contoh?: boolean;
 };
 
 export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
@@ -126,25 +130,31 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   butuh(60); y -= 6;
   tulis("LAMPIRAN - PERATURAN KERJA " + d.tempat.toUpperCase(), { f: bold, size: 12, jarak: 4 });
   tulis(d.peraturan, { jarak: 10 });
-  // Tanda tangan
-  butuh(190);
-  tulis(`Disetujui secara elektronik pada ${d.tanggal}, pukul ${d.waktu} WIB.`, { jarak: 14 });
-  const kolom = (LW - 40) / 2, x2 = M + kolom + 40, yAtas = y;
-  page.drawText("PIHAK PERTAMA", { x: M, y: yAtas - 11, size: 10.5, font: bold, color: hitam });
-  page.drawText("PIHAK KEDUA", { x: x2, y: yAtas - 11, size: 10.5, font: bold, color: hitam });
-  if (d.ttd) {
-    try { const img = await pdf.embedPng(d.ttd); const s = Math.min(170 / img.width, 70 / img.height); page.drawImage(img, { x: x2, y: yAtas - 95, width: img.width * s, height: img.height * s }); } catch (_) { /* tanpa ttd */ }
-  }
-  page.drawLine({ start: { x: M, y: yAtas - 105 }, end: { x: M + kolom, y: yAtas - 105 }, thickness: 0.7, color: abu });
-  page.drawLine({ start: { x: x2, y: yAtas - 105 }, end: { x: x2 + kolom, y: yAtas - 105 }, thickness: 0.7, color: abu });
-  page.drawText(bersih(d.pemilik || "Pemilik " + d.tempat), { x: M, y: yAtas - 120, size: 10.5, font: bold, color: hitam });
-  page.drawText(bersih(d.nama), { x: x2, y: yAtas - 120, size: 10.5, font: bold, color: hitam });
-  page.drawText(bersih("Pemilik " + d.tempat), { x: M, y: yAtas - 134, size: 9, font: reg, color: abu });
-  page.drawText(bersih(d.ttd ? "Tanda tangan elektronik" : "Belum ditandatangani"), { x: x2, y: yAtas - 134, size: 9, font: reg, color: abu });
+  // Tanda tangan elektronik
+  butuh(170);
+  tulis("Perjanjian ini ditandatangani secara elektronik melalui sistem " + d.tempat + ".", { jarak: 10 });
+  const kolom = (LW - 30) / 2, yAtas = y;
+  const kotak = (x: number, judul: string, t: TtdElektronik | null | undefined, namaDefault: string, peran: string) => {
+    page.drawText(judul, { x, y: yAtas - 11, size: 10.5, font: bold, color: hitam });
+    const yk = yAtas - 22, tk = 78;
+    page.drawRectangle({ x, y: yk - tk, width: kolom, height: tk, borderColor: t ? hijau : abu, borderWidth: t ? 1.2 : 0.7, color: t ? rgb(0.93, 0.98, 0.95) : rgb(0.98, 0.98, 0.98) });
+    const baris = t
+      ? [["DITANDATANGANI SECARA ELEKTRONIK", bold, 8.5, hijau], [t.nama, bold, 10, hitam], [t.waktu, reg, 8.5, hitam], ["Kode verifikasi: " + t.kode, reg, 7.5, abu]]
+      : [[d.contoh ? "CONTOH - BELUM DITANDATANGANI" : "MENUNGGU PERSETUJUAN", bold, 8.5, abu], [namaDefault, bold, 10, hitam]];
+    let yy = yk - 16;
+    for (const [tx, f, sz, w] of baris as [string, any, number, any][]) {
+      let teks = bersih(tx); while (teks.length > 4 && f.widthOfTextAtSize(teks, sz) > kolom - 16) teks = teks.slice(0, -2);
+      page.drawText(teks, { x: x + 8, y: yy, size: sz, font: f, color: w }); yy -= sz + 7;
+    }
+    page.drawText(bersih(peran), { x, y: yk - tk - 14, size: 9, font: reg, color: abu });
+  };
+  kotak(M, "PIHAK PERTAMA", d.tt1, d.pemilik || "Pemilik " + d.tempat, "Pemilik " + d.tempat);
+  kotak(M + kolom + 30, "PIHAK KEDUA", d.tt2, d.nama, "Staf " + d.tempat);
+  y = yAtas - 130;
   // Kaki halaman
   const hal = pdf.getPages();
   hal.forEach((p, i) => {
-    const t = bersih(`No. ${d.id} · ${d.tempat} · disetujui ${d.tanggal} ${d.waktu} WIB${d.ip ? " · IP " + d.ip : ""} · Hal. ${i + 1}/${hal.length}`);
+    const t = bersih(`No. ${d.id} · ${d.tempat} · staf setuju ${d.tanggal} ${d.waktu} WIB${d.ip ? " · IP " + d.ip : ""} · Hal. ${i + 1}/${hal.length}`);
     p.drawText(t, { x: M, y: 30, size: 7.5, font: reg, color: abu });
   });
   return await pdf.save();
