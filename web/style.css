@@ -442,3 +442,5 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem
 .peringatan-kontrak strong{display:block;font-size:1.05rem;letter-spacing:.5px;margin-bottom:.25rem}
 .peringatan-kontrak span{display:block;font-weight:500;margin-top:.35rem;color:#7f1d1d}
 .kop-mini{border-bottom:2px solid var(--brand,#14532d);padding-bottom:.5rem;margin-bottom:.6rem}.kop-mini b{display:block;font-size:1.05rem;letter-spacing:.5px;color:#14532d}.kop-mini span{display:block;font-size:.8rem;color:#475569}
+.kode-besar.kode-id{letter-spacing:.08em;font-size:2rem;white-space:nowrap}
+.kartu-panel{display:flex;align-items:center;justify-content:space-between;gap:.8rem}.kartu-panel>div{display:flex;flex-direction:column}.kartu-panel>.btn{white-space:nowrap;flex-shrink:0}

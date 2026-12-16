@@ -534,7 +534,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     return {
       serverMs: Date.now(), tz: TZ, hari_ini: n.tgl,
       kontrak: { wajib: kBuka && !kAda, periode: kPer, disetujui_at: kAda?.disetujui_at ?? null },
-      pegawai: { nama: p.nama, id_staf: p.id_staf || null, email: p.email || null, no_hp: p.no_hp || "", data_lengkap: dataLengkap(p), ada_ktp: !!p.foto_ktp, nama_bank: p.nama_bank || "" }, absen, ada_hari_ini: !!hariIni, riwayat,
+      pegawai: { nama: p.nama, id_staf: p.id_staf || null, kode: p.id_staf ? p.kode : null, jabatan: p.jabatan || "", email: p.email || null, no_hp: p.no_hp || "", data_lengkap: dataLengkap(p), ada_ktp: !!p.foto_ktp, nama_bank: p.nama_bank || "" }, absen, ada_hari_ini: !!hariIni, riwayat,
       shift: shiftPegawai(s, p, n.tgl), toleransi: +(s.toleransi_menit || 0),
       lokasi: s.lokasi_lat && s.lokasi_lng ? { nama: s.lokasi_nama, lat: +s.lokasi_lat, lng: +s.lokasi_lng, radius: +s.lokasi_radius } : null,
       wajib_lokasi: s.wajib_lokasi === "1", wajib_foto: s.wajib_foto === "1", nama_tempat: s.lokasi_nama || s.nama_instansi,
