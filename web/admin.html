@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f5132">
+<meta name="theme-color" content="#6b0f1a">
 <meta name="robots" content="noindex">
 <title>Admin Absen Batang Garing</title>
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -21,7 +21,7 @@
 const { api, simpan, e, tglIndo, tglObj, jamPendek, terlambat, pulangCepat, durasi, fmtDurasi, ikon, logo, toast, BULAN, HARI } = BG;
 const root = document.getElementById('root');
 let TOKEN = simpan.get('bg_admin');
-const STATUS = ['Hadir', 'Cuti', 'Sakit', 'Izin', 'Dinas Luar'];
+const STATUS = ['Hadir', 'Cuti', 'Izin', 'Dinas Luar'];
 const linkPegawai = () => location.href.replace(/admin\.html.*$/, '').replace(/#.*$/, '');
 
 function setMode(m) { document.body.className = 'mode-' + m; }
@@ -151,7 +151,8 @@ async function halHari(tgl) {
     return `<div class="shot">${url ? `<button type="button" class="thumb" data-foto="${e(url)}" data-judul="${e(p.nama + ' · ' + (jenis === 'masuk' ? 'Masuk ' : 'Pulang ') + jamPendek(jam))}"><img src="${e(url)}" alt="" loading="lazy"></button>` : ''}
       <div><strong>${jamPendek(jam)}</strong>${la !== null && lo !== null ? `<a class="dist ${ja !== null && ja > +s.lokasi_radius ? 'bad' : 'ok'}" href="${linkMaps(la, lo)}" target="_blank" rel="noopener">${ikon('pin')}${ja !== null ? Math.round(ja) + ' m' : 'Peta'}</a>` : ''}
       ${fl ? `<br><span class="flag" title="${e(fl)}">⚠ Cek lokasi</span>` : ''}
-      ${r['wajah_flag_' + jenis] ? `<br><span class="flag wajah ${/tidak cocok|tidak terdeteksi/.test(r['wajah_flag_' + jenis]) ? 'bad' : ''}" title="${e(teksWajah(r, jenis))}">⚠ Cek wajah</span>`
+      ${/^absen tanpa foto/.test(r['wajah_flag_' + jenis] || '') ? `<br><span class="flag tanpa-foto" title="${e(r['wajah_flag_' + jenis])}">📵 Tanpa foto</span>`
+        : r['wajah_flag_' + jenis] ? `<br><span class="flag wajah ${/tidak cocok|tidak terdeteksi/.test(r['wajah_flag_' + jenis]) ? 'bad' : ''}" title="${e(teksWajah(r, jenis))}">⚠ Cek wajah</span>`
         : r['wajah_skor_' + jenis] !== null && r['wajah_skor_' + jenis] !== undefined ? `<br><span class="cocok" title="${e(teksWajah(r, jenis))}">✓ Wajah cocok</span>` : ''}</div></div>`;
   };
   shell('hari', `
@@ -166,18 +167,18 @@ async function halHari(tgl) {
       <div class="stat"><span class="n">${rows.length}</span><span>Pegawai aktif</span></div>
       <div class="stat ok"><span class="n">${j.hadir}</span><span>Hadir (☀️ ${j.Siang} · 🌙 ${j.Malam})</span></div>
       <div class="stat late"><span class="n">${j.telat}</span><span>Terlambat</span></div>
-      <div class="stat info"><span class="n">${j.lain}</span><span>Cuti/Sakit/Izin</span></div>
+      <div class="stat info"><span class="n">${j.lain}</span><span>Cuti/Izin</span></div>
       <div class="stat bad"><span class="n">${j.belum}</span><span>Belum absen</span></div>
     </div>
     <div class="card flush"><div class="table-wrap"><table class="list">
-      <thead><tr><th>Pegawai</th><th>Shift</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Keterangan</th><th></th></tr></thead>
+      <thead><tr><th>Pegawai</th><th>Shift</th><th>Status</th><th>Masuk</th><th>Keterangan</th><th></th></tr></thead>
       <tbody>${rows.map(({ p, r }) => `<tr>
         <td><div class="person">${fotoAcuan(p, d.foto) || `<span class="avatar sm">${e(p.nama.slice(0, 1).toUpperCase())}</span>`}<div><strong>${e(p.nama)}</strong></div></div></td>
         <td>${r && r.shift ? (([a, b]) => `<span class="badge shift-${r.shift === 'Malam' ? 'm' : r.shift === 'Penuh' ? 'p' : 's'}">${ikonShift(r.shift)} ${e(r.shift)}</span><br><small class="muted">${a}–${b}</small>`)(BG.jadwal(r, SH)) : '<span class="muted">–</span>'}</td>
         <td>${!r ? '<span class="badge bad">Belum absen</span>' : r.status !== 'Hadir' ? `<span class="badge info">${e(r.status)}</span>` : terlambat(r, SH, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Tepat waktu</span>'}${tandaAdmin(r)}</td>
-        <td>${sel(r, 'masuk', p)}</td><td>${sel(r, 'pulang', p)}</td>
+        <td>${sel(r, 'masuk', p)}</td>
         <td class="wrap">${e(r && r.keterangan)}</td>
-        <td><button class="btn small" data-edit="${p.id}">${r ? 'Ubah jam' : 'Isi absen'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada pegawai. Tambahkan di menu <a href="#pegawai">Pegawai</a>.</td></tr>'}
+        <td><button class="btn small" data-edit="${p.id}">${r ? 'Ubah jam' : 'Isi absen'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Belum ada pegawai. Tambahkan di menu <a href="#pegawai">Pegawai</a>.</td></tr>'}
       </tbody></table></div></div>`);
   document.getElementById('pilihTgl').onchange = ev => ev.target.value && halHari(ev.target.value);
   document.getElementById('btnSalin').onclick = async function () { try { await navigator.clipboard.writeText(linkPegawai()); this.textContent = 'Tersalin ✓'; } catch (x) {} };
@@ -208,8 +209,7 @@ function editAbsen(p, tgl, r, SH, selesai) {
     ${r.diubah_admin_at ? `<p class="muted small" style="margin:-.5rem 0 1rem">✎ ${e(teksAdmin(r))}</p>` : ''}
     <label>Status<select name="status">${STATUS.map(s => `<option ${(r.status || 'Hadir') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <label>Shift<select name="shift">${Object.entries(SH).map(([n, [a, b]]) => `<option value="${n}" ${(r.shift || 'Siang') === n ? 'selected' : ''}>Shift ${n} (${a}–${b})</option>`).join('')}</select></label>
-    <div class="grid2"><label>Jam masuk<input type="time" name="jam_masuk" value="${e(String(r.jam_masuk || '').slice(0, 5))}"></label>
-      <label>Jam pulang<input type="time" name="jam_pulang" value="${e(String(r.jam_pulang || '').slice(0, 5))}"></label></div>
+    <label>Jam masuk<input type="time" name="jam_masuk" value="${e(String(r.jam_masuk || '').slice(0, 5))}"></label>
     <p class="muted small">Shift dan jam hanya dipakai untuk status Hadir. Perubahan akan ditandai "diubah admin" dan jam asli pegawai tetap tersimpan.</p>
     <label>Keterangan<input name="keterangan" maxlength="200" value="${e(r.keterangan)}"></label>
     <div class="row-between" style="margin:0"><button class="btn primary">Simpan</button>
@@ -239,23 +239,21 @@ function hitungRekap(d) {
   for (const r of d.absensi) (absen[r.pegawai_id] = absen[r.pegawai_id] || {})[r.tanggal] = r;
   const isHK = t => hk.includes(tglObj(t).getUTCDay());
   const kode = (r, t, p) => {
-    if (r) return r.status === 'Hadir' ? (terlambat(r, SH, tol) ? 'T' : 'H') : ({ Izin: 'I', Sakit: 'S', Cuti: 'C', 'Dinas Luar': 'DL' }[r.status] || '?');
+    if (r) return r.status === 'Hadir' ? (terlambat(r, SH, tol) ? 'T' : 'H') : ({ Izin: 'I', Cuti: 'C', 'Dinas Luar': 'DL' }[r.status] || '?');
     if (!isHK(t) || t < String(p.created_at).slice(0, 10)) return '';
     return t < d.hari_ini ? 'A' : '';
   };
   const ringkas = {};
   for (const p of pegawai) {
-    const x = { Siang: 0, Malam: 0, hari_kerja: 0, hadir: 0, terlambat: 0, pulang_cepat: 0, tidak_pulang: 0, Izin: 0, Sakit: 0, Cuti: 0, 'Dinas Luar': 0, alpa: 0, menit: 0 };
+    const x = { Siang: 0, Malam: 0, hari_kerja: 0, hadir: 0, terlambat: 0, Izin: 0, Cuti: 0, 'Dinas Luar': 0, alpa: 0 };
     for (const t of tanggal) {
-      if (isHK(t) && t <= d.hari_ini && t >= String(p.created_at).slice(0, 10)) x.hari_kerja++;
       const r = (absen[p.id] || {})[t];
+      // Hari ini baru dihitung sebagai hari kerja bila pegawai sudah punya catatan (shift-nya bisa belum mulai).
+      if (isHK(t) && (t < d.hari_ini || (t === d.hari_ini && r)) && t >= String(p.created_at).slice(0, 10)) x.hari_kerja++;
       if (r) {
         if (r.status === 'Hadir') {
           x.hadir++; hitungShift(x, r.shift);
           if (terlambat(r, SH, tol)) x.terlambat++;
-          if (pulangCepat(r, SH)) x.pulang_cepat++;
-          if (!r.jam_pulang && t < d.hari_ini) x.tidak_pulang++;
-          x.menit += durasi(r);
         } else x[r.status] = (x[r.status] || 0) + 1;
       } else if (kode(null, t, p) === 'A') x.alpa++;
     }
@@ -278,6 +276,11 @@ async function halRekap(bulan, tahun) {
         <select name="bulan">${BULAN.slice(1).map((b, i) => `<option value="${i + 1}" ${i + 1 === d.bulan ? 'selected' : ''}>${b}</option>`).join('')}</select>
         <input type="number" name="tahun" value="${d.tahun}" min="2000" max="2100" style="width:6rem">
         <button class="btn">Tampilkan</button></form></div>
+    <div class="card wa-card">
+      <h2>📲 Gambar Rekap untuk Grup WhatsApp</h2>
+      <p class="muted small">Satu gambar berisi persentase kehadiran setiap pegawai ${per} (sampai hari ini), lengkap dengan jumlah hadir, terlambat, dan tidak masuk. Siap dikirim ke grup WhatsApp.</p>
+      <div class="actions-row"><button class="btn primary" id="btnGambar">🖼️ Buat gambar rekap</button></div>
+    </div>
     <div class="card">
       <h2>${ikon('dl')} Download Rekap ${per}</h2>
       <p class="muted small">Excel berisi ringkasan per pegawai, kehadiran harian, dan detail jam/lokasi. File ZIP berisi Excel tersebut ditambah semua foto absen (${jmlFoto} foto), dikelompokkan per pegawai.</p>
@@ -288,18 +291,18 @@ async function halRekap(bulan, tahun) {
       <div id="dlStatus" hidden><div class="progress"><div id="dlBar"></div></div><p class="muted small" id="dlTeks"></p></div>
     </div>
     <div class="card"><h2>Ringkasan per Pegawai</h2><div class="table-wrap"><table class="list rekap">
-      <thead><tr><th>No</th><th>Nama</th><th title="Hari kerja sampai hari ini">Hari Kerja</th><th>Hadir</th><th>☀️ Siang</th><th>🌙 Malam</th><th>Terlambat</th><th>Pulang Cepat</th><th>Izin</th><th>Sakit</th><th>Cuti</th><th>Dinas Luar</th><th>Alpa</th><th>Total Jam Kerja</th><th>% Hadir</th></tr></thead>
+      <thead><tr><th>No</th><th>Nama</th><th title="Hari kerja sampai hari ini">Hari Kerja</th><th>Hadir</th><th>☀️ Siang</th><th>🌙 Malam</th><th>Terlambat</th><th>Izin</th><th>Cuti</th><th>Dinas Luar</th><th>Alpa</th><th>% Hadir</th></tr></thead>
       <tbody>${R.pegawai.map((p, i) => { const x = R.ringkas[p.id]; return `<tr class="${p.aktif ? '' : 'nonaktif'}"><td>${i + 1}</td><td>${e(p.nama)}</td>
-        <td>${x.hari_kerja}</td><td>${x.hadir}</td><td>${x.Siang}</td><td>${x.Malam}</td><td class="${x.terlambat ? 'txt-late' : ''}">${x.terlambat}</td><td>${x.pulang_cepat}</td>
-        <td>${x.Izin}</td><td>${x.Sakit}</td><td>${x.Cuti}</td><td>${x['Dinas Luar']}</td><td class="${x.alpa ? 'txt-bad' : ''}">${x.alpa}</td><td>${fmtDurasi(x.menit)}</td><td>${x.persen}%</td></tr>`; }).join('')
-        || '<tr><td colspan="15" class="muted">Belum ada pegawai.</td></tr>'}</tbody></table></div></div>
+        <td>${x.hari_kerja}</td><td>${x.hadir}</td><td>${x.Siang}</td><td>${x.Malam}</td><td class="${x.terlambat ? 'txt-late' : ''}">${x.terlambat}</td>
+        <td>${x.Izin}</td><td>${x.Cuti}</td><td>${x['Dinas Luar']}</td><td class="${x.alpa ? 'txt-bad' : ''}">${x.alpa}</td><td>${x.persen}%</td></tr>`; }).join('')
+        || '<tr><td colspan="12" class="muted">Belum ada pegawai.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Kehadiran Harian</h2>
-      <p class="muted small">H = Hadir · T = Terlambat · I = Izin · S = Sakit · C = Cuti · DL = Dinas Luar · A = Alpa. Klik sel untuk mengubah.</p>
+      <p class="muted small">H = Hadir · T = Terlambat · I = Izin · C = Cuti · DL = Dinas Luar · A = Alpa. Klik sel untuk mengubah.</p>
       <div class="table-wrap"><table class="matrix"><thead><tr><th class="sticky">Nama</th>
         ${R.tanggal.map(t => `<th class="${R.isHK(t) ? '' : 'libur'}" title="${e(tglIndo(t))}">${+t.slice(8)}</th>`).join('')}</tr></thead>
         <tbody>${R.pegawai.map(p => `<tr><td class="sticky">${e(p.nama)}</td>${R.tanggal.map(t => {
           const r = (R.absen[p.id] || {})[t], k = R.kode(r, t, p);
-          const ttl = r ? r.status + (r.jam_masuk ? ' ' + jamPendek(r.jam_masuk) + '–' + jamPendek(r.jam_pulang) : '') + (r.keterangan ? ' · ' + r.keterangan : '') + (r.diubah_admin_at ? ' · ✎ ' + teksAdmin(r) : '') : tglIndo(t);
+          const ttl = r ? r.status + (r.jam_masuk ? ' masuk ' + jamPendek(r.jam_masuk) : '') + (r.keterangan ? ' · ' + r.keterangan : '') + (r.diubah_admin_at ? ' · ✎ ' + teksAdmin(r) : '') : tglIndo(t);
           return `<td class="k-${k} ${R.isHK(t) ? '' : 'libur'}" title="${e(ttl)}"><button data-p="${p.id}" data-t="${t}">${k || '&nbsp;'}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>
     <div class="card danger-zone">
       <h2>${ikon('trash')} Hapus Rekap ${per}</h2>
@@ -315,6 +318,7 @@ async function halRekap(bulan, tahun) {
     const p = R.pegawai.find(x => x.id == b.dataset.p);
     editAbsen(p, b.dataset.t, (R.absen[p.id] || {})[b.dataset.t], R.SH, () => halRekap(d.bulan, d.tahun));
   });
+  document.getElementById('btnGambar').onclick = () => bukaGambarRekap(d);
   document.getElementById('btnXlsx').onclick = () => unduh(d, false);
   document.getElementById('btnZip').onclick = () => unduh(d, true);
   const hapus = async hanyaFoto => {
@@ -328,6 +332,97 @@ async function halRekap(bulan, tahun) {
   document.getElementById('btnHapusSemua').onclick = () => hapus(false);
 }
 
+// ---------- Gambar rekap untuk grup WhatsApp ----------
+function muatGambar(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
+async function gambarRekap(d) {
+  const R = hitungRekap(d);
+  const rows = R.pegawai.filter(p => p.aktif).map(p => ({ p, x: R.ringkas[p.id] }))
+    .sort((a, b) => b.x.persen - a.x.persen || a.x.terlambat - b.x.terlambat || a.p.nama.localeCompare(b.p.nama));
+  const W = 1080, PAD = 56, HEAD = 300, RH = 112, FOOT = 190;
+  const H = HEAD + Math.max(rows.length, 1) * RH + FOOT;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const F = (w, z) => `${w} ${z}px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  const kotak = (x, y, w, h, r, warna) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = warna; g.fill(); };
+  const potong = (t, maks) => { if (g.measureText(t).width <= maks) return t; while (t.length > 1 && g.measureText(t + '…').width > maks) t = t.slice(0, -1); return t + '…'; };
+  const warnaPersen = v => (v >= 90 ? '#15803d' : v >= 75 ? '#b45309' : '#b91c1c');
+  // latar
+  g.fillStyle = '#f4eeef'; g.fillRect(0, 0, W, H);
+  // kepala
+  const grad = g.createLinearGradient(0, 0, W, HEAD); grad.addColorStop(0, '#6b0f1a'); grad.addColorStop(1, '#8b1e2d');
+  g.fillStyle = grad; g.fillRect(0, 0, W, HEAD - 40);
+  const logo = await muatGambar('logo.png');
+  let tx = PAD;
+  if (logo) { g.save(); g.beginPath(); g.arc(PAD + 50, 110, 50, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.clip(); g.drawImage(logo, PAD + 6, 66, 88, 88); g.restore(); tx = PAD + 124; }
+  g.fillStyle = '#fff'; g.font = F(800, 50); g.fillText('Rekap Kehadiran', tx, 102);
+  g.font = F(600, 30); g.globalAlpha = .9; g.fillText(`${BG.C.NAMA} · ${BULAN[d.bulan]} ${d.tahun}`, tx, 146); g.globalAlpha = 1;
+  const sampai = d.hari_ini < d.akhir ? d.hari_ini : d.akhir;
+  g.font = F(400, 24); g.globalAlpha = .8; g.fillText('Data sampai ' + tglIndo(sampai), tx, 186); g.globalAlpha = 1;
+  // ringkasan rata-rata
+  const rata = rows.length ? Math.round(rows.reduce((t, r) => t + r.x.persen, 0) / rows.length * 10) / 10 : 0;
+  kotak(PAD, HEAD - 84, W - PAD * 2, 88, 20, '#fff');
+  g.fillStyle = '#475569'; g.font = F(600, 26); g.fillText('Rata-rata kehadiran tim', PAD + 30, HEAD - 30);
+  g.fillStyle = warnaPersen(rata); g.font = F(800, 44); g.textAlign = 'right'; g.fillText(rata + '%', W - PAD - 30, HEAD - 24); g.textAlign = 'left';
+  // baris pegawai
+  let y = HEAD + 20;
+  if (!rows.length) { g.fillStyle = '#64748b'; g.font = F(400, 28); g.fillText('Belum ada pegawai aktif.', PAD, y + 50); }
+  rows.forEach((r, i) => {
+    const { p, x } = r, warna = warnaPersen(x.persen);
+    kotak(PAD, y, W - PAD * 2, RH - 14, 18, '#fff');
+    // nomor
+    kotak(PAD + 20, y + 22, 54, 54, 27, i < 3 && x.persen >= 90 ? '#fef3c7' : '#f1f5f9');
+    g.fillStyle = '#0f172a'; g.font = F(800, 26); g.textAlign = 'center'; g.fillText(String(i + 1), PAD + 47, y + 59); g.textAlign = 'left';
+    // nama + detail
+    g.font = F(700, 30); g.fillStyle = '#0f172a'; g.fillText(potong(p.nama, 420), PAD + 96, y + 44);
+    const det = [`Hadir ${x.hadir}/${Math.max(x.hari_kerja - x.Cuti, 0)}`, x.terlambat ? `Telat ${x.terlambat}` : '', x.alpa ? `Tidak masuk ${x.alpa}` : '', x.Cuti ? `Cuti ${x.Cuti}` : '', x.Izin ? `Izin ${x.Izin}` : ''].filter(Boolean).join(' · ');
+    g.font = F(400, 22); g.fillStyle = '#64748b'; g.fillText(potong(det, 440), PAD + 96, y + 78);
+    // bilah persen
+    const bx = PAD + 560, bw = 200, by = y + 40;
+    kotak(bx, by, bw, 18, 9, '#e2e8f0');
+    if (x.persen > 0) kotak(bx, by, Math.max(18, bw * Math.min(x.persen, 100) / 100), 18, 9, warna);
+    g.fillStyle = warna; g.font = F(800, 34); g.textAlign = 'right'; g.fillText(x.persen + '%', W - PAD - 22, y + 62); g.textAlign = 'left';
+    y += RH;
+  });
+  // kaki
+  y += 10;
+  const leg = [['#15803d', '≥ 90% Sangat baik'], ['#b45309', '75–89% Cukup'], ['#b91c1c', '< 75% Perlu ditingkatkan']];
+  let lx = PAD; g.font = F(600, 22);
+  for (const [w, t] of leg) { kotak(lx, y + 4, 22, 22, 6, w); g.fillStyle = '#334155'; g.fillText(t, lx + 32, y + 23); lx += g.measureText(t).width + 72; }
+  g.fillStyle = '#64748b'; g.font = F(400, 21);
+  g.fillText('% hadir = hari hadir ÷ hari kerja wajib sejak terdaftar (cuti tidak dihitung).', PAD, y + 70);
+  g.fillText(`Dibuat ${tglIndo(d.hari_ini)} pukul ${jamPendek(d.jam)} WIB · Sistem Absensi ${BG.C.NAMA}`, PAD, y + 104);
+  g.fillStyle = '#6b0f1a'; g.font = F(700, 24); g.fillText('Terus semangat dan disiplin ya, tim! 💪', PAD, y + 146);
+  return { canvas: c, nama: `Rekap-Kehadiran-${aman(BG.C.NAMA).replace(/ /g, '-')}-${BULAN[d.bulan]}-${d.tahun}-${d.hari_ini}` };
+}
+async function bukaGambarRekap(d0) {
+  const b = document.getElementById('btnGambar'); b.disabled = true; b.textContent = 'Membuat gambar…';
+  try {
+    // Ambil data paling baru supaya rekap benar-benar terkini.
+    const d = await A('admin_data', { bulan: d0.bulan, tahun: d0.tahun });
+    const { canvas, nama } = await gambarRekap(d);
+    const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.95));
+    const url = URL.createObjectURL(blob);
+    const file = new File([blob], nama + '.jpg', { type: 'image/jpeg' });
+    const bisaBagi = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const dlg = document.getElementById('dlgEdit');
+    dlg.innerHTML = `<div class="dlg-wa"><h2>Gambar Rekap ${BULAN[d.bulan]} ${d.tahun}</h2>
+      <p class="muted small">${bisaBagi ? 'Ketuk "Bagikan ke WhatsApp" lalu pilih grup, atau unduh dulu gambarnya.' : 'Unduh gambarnya, lalu kirim ke grup WhatsApp sebagai foto.'}</p>
+      <img src="${url}" alt="Rekap kehadiran" class="wa-pratinjau">
+      <div class="actions-row">${bisaBagi ? '<button class="btn primary" id="btnBagi">📲 Bagikan ke WhatsApp</button>' : ''}
+        <a class="btn ${bisaBagi ? '' : 'primary'}" id="btnUnduhGbr" href="${url}" download="${nama}.jpg">${ikon('dl')} Unduh gambar (JPG)</a>
+        <button class="btn" id="btnTutupGbr">Tutup</button></div></div>`;
+    dlg.showModal();
+    dlg.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+    document.getElementById('btnTutupGbr').onclick = () => dlg.close();
+    const bg = document.getElementById('btnBagi');
+    if (bg) bg.onclick = async () => {
+      try { await navigator.share({ files: [file], title: 'Rekap Kehadiran', text: `Rekap kehadiran ${BG.C.NAMA} ${BULAN[d.bulan]} ${d.tahun}` }); }
+      catch (err) { if (err.name !== 'AbortError') toast('Tidak bisa membagikan langsung. Unduh gambarnya lalu kirim ke WhatsApp.', 'warn'); }
+    };
+  } catch (err) { toast(err.message, 'err'); }
+  finally { b.disabled = false; b.textContent = '🖼️ Buat gambar rekap'; }
+}
+
 // ---------- Download Excel / ZIP ----------
 function muatSkrip(src) {
   return new Promise((ok, gagal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => gagal(new Error('Gagal memuat ' + src)); document.head.appendChild(s); });
@@ -337,19 +432,19 @@ function buatExcel(d) {
   const info = `Shift Siang ${R.SH.Siang[0]}–${R.SH.Siang[1]}, Shift Malam ${R.SH.Malam[0]}–${R.SH.Malam[1]}, *Shift Penuh Sabtu (${R.SH.Penuh[0]}–${R.SH.Penuh[1]}) dihitung di Siang dan Malam, toleransi ${R.tol} menit · Dicetak ${tglIndo(d.hari_ini)} ${d.jam.slice(0, 5)}`;
   const wb = XLSX.utils.book_new();
   // Sheet 1: Rekap
-  const kol = ['No', 'Nama', 'NIP', 'Hari Kerja', 'Hadir', 'Shift Siang*', 'Shift Malam*', 'Terlambat', 'Pulang Cepat', 'Tidak Absen Pulang', 'Izin', 'Sakit', 'Cuti', 'Dinas Luar', 'Alpa', 'Total Jam Kerja', '% Kehadiran'];
+  const kol = ['No', 'Nama', 'NIP', 'Hari Kerja', 'Hadir', 'Shift Siang*', 'Shift Malam*', 'Terlambat', 'Izin', 'Cuti', 'Dinas Luar', 'Alpa', '% Kehadiran'];
   const a1 = [['REKAP ABSENSI PEGAWAI ' + BG.C.NAMA.toUpperCase()], ['Periode: ' + per], [info], [], kol];
   R.pegawai.forEach((p, i) => { const x = R.ringkas[p.id];
-    a1.push([i + 1, p.nama + (p.aktif ? '' : ' (nonaktif)'), p.nip || '', x.hari_kerja, x.hadir, x.Siang, x.Malam, x.terlambat, x.pulang_cepat, x.tidak_pulang, x.Izin, x.Sakit, x.Cuti, x['Dinas Luar'], x.alpa, Math.round(x.menit / 60 * 100) / 100, x.persen]); });
-  a1.push([], ['Total Jam Kerja dalam satuan jam (desimal). % Kehadiran = (Hadir + Dinas Luar) / (Hari Kerja − Cuti).']);
+    a1.push([i + 1, p.nama + (p.aktif ? '' : ' (nonaktif)'), p.nip || '', x.hari_kerja, x.hadir, x.Siang, x.Malam, x.terlambat, x.Izin, x.Cuti, x['Dinas Luar'], x.alpa, x.persen]); });
+  a1.push([], ['% Kehadiran = (Hadir + Dinas Luar) / (Hari Kerja − Cuti). Absen pulang tidak dipakai sejak 16 Desember 2026.']);
   const ws1 = XLSX.utils.aoa_to_sheet(a1);
-  ws1['!cols'] = [5, 28, 18, 10, 8, 9, 9, 10, 10, 11, 7, 7, 7, 9, 7, 12, 11].map(w => ({ wch: w }));
-  ws1['!merges'] = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: 16 } }));
+  ws1['!cols'] = [5, 28, 18, 10, 8, 9, 9, 10, 7, 7, 9, 7, 11].map(w => ({ wch: w }));
+  ws1['!merges'] = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: 12 } }));
   XLSX.utils.book_append_sheet(wb, ws1, 'Rekap');
   // Sheet 2: Kehadiran Harian
   const K = ['H', 'T', 'I', 'S', 'C', 'DL', 'A'];
   const a2 = [['KEHADIRAN HARIAN PEGAWAI ' + BG.C.NAMA.toUpperCase() + ' — ' + per.toUpperCase()],
-    ['H = Hadir, T = Terlambat, I = Izin, S = Sakit, C = Cuti, DL = Dinas Luar, A = Alpa (tanpa keterangan).'], [],
+    ['H = Hadir, T = Terlambat, I = Izin, C = Cuti, DL = Dinas Luar, A = Alpa (tanpa keterangan).'], [],
     ['No', 'Nama', ...R.tanggal.map(t => +t.slice(8)), ...K],
     ['', '', ...R.tanggal.map(t => HARI[tglObj(t).getUTCDay()].slice(0, 3) + (R.isHK(t) ? '' : '*')), ...K.map(() => 'Jml')]];
   R.pegawai.forEach((p, i) => {
@@ -362,19 +457,18 @@ function buatExcel(d) {
   XLSX.utils.book_append_sheet(wb, ws2, 'Kehadiran Harian');
   // Sheet 3: Detail
   const nama = Object.fromEntries(d.pegawai.map(p => [p.id, p.nama]));
-  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Jam Pulang', 'Durasi (jam)', 'Terlambat', 'Jarak Masuk (m)', 'Jarak Pulang (m)', 'Lokasi Masuk', 'Lokasi Pulang', 'Peringatan GPS', 'Cek Wajah', 'Foto Masuk', 'Foto Pulang', 'Keterangan', 'Diubah Admin']];
+  const a3 = [['Tanggal', 'Hari', 'Nama', 'Status', 'Shift', 'Jadwal', 'Jam Masuk', 'Terlambat', 'Jarak Masuk (m)', 'Lokasi Masuk', 'Peringatan GPS', 'Cek Wajah / Tanpa Foto', 'Foto Masuk', 'Keterangan', 'Diubah Admin']];
   for (const r of d.absensi) {
     const [jm, jp] = r.shift ? BG.jadwal(r, R.SH) : ['', ''];
     a3.push([r.tanggal, HARI[tglObj(r.tanggal).getUTCDay()], nama[r.pegawai_id] || '-', r.status, r.shift || '', r.shift ? jm + '–' + jp : '',
-      jamPendek(r.jam_masuk), jamPendek(r.jam_pulang), Math.round(durasi(r) / 60 * 100) / 100, terlambat(r, R.SH, R.tol) ? 'Ya' : '',
-      r.jarak_masuk ?? '', r.jarak_pulang ?? '',
-      r.lat_masuk !== null && r.lat_masuk !== undefined ? linkMaps(r.lat_masuk, r.lng_masuk) : '', r.lat_pulang !== null && r.lat_pulang !== undefined ? linkMaps(r.lat_pulang, r.lng_pulang) : '',
-      [r.gps_flag_masuk, r.gps_flag_pulang].filter(Boolean).join(' | '),
-      [['Masuk', teksWajah(r, 'masuk')], ['Pulang', teksWajah(r, 'pulang')]].filter(x => x[1]).map(x => x[0] + ': ' + x[1]).join(' | '),
-      r.foto_masuk ? namaFoto(r, 'masuk', nama) : '', r.foto_pulang ? namaFoto(r, 'pulang', nama) : '', r.keterangan || '', teksAdmin(r)]);
+      jamPendek(r.jam_masuk), terlambat(r, R.SH, R.tol) ? 'Ya' : '',
+      r.jarak_masuk ?? '',
+      r.lat_masuk !== null && r.lat_masuk !== undefined ? linkMaps(r.lat_masuk, r.lng_masuk) : '',
+      r.gps_flag_masuk || '', teksWajah(r, 'masuk') || '',
+      r.foto_masuk ? namaFoto(r, 'masuk', nama) : '', r.keterangan || '', teksAdmin(r)]);
   }
   const ws3 = XLSX.utils.aoa_to_sheet(a3);
-  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 9, 10, 10, 30, 30, 22, 30, 34, 34, 30, 40].map(w => ({ wch: w }));
+  ws3['!cols'] = [11, 8, 24, 10, 7, 12, 9, 9, 10, 30, 22, 30, 34, 30, 40].map(w => ({ wch: w }));
   XLSX.utils.book_append_sheet(wb, ws3, 'Detail Absensi');
   return wb;
 }
@@ -422,14 +516,20 @@ async function unduh(d0, denganFoto) {
 }
 
 // ================= PEGAWAI =================
+const dataLengkap = p => !!(p.nik && p.tempat_lahir && p.tgl_lahir && p.jenis_kelamin && p.alamat && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
 async function halPegawai(editId) {
   loading('pegawai');
-  const d = await A('admin_data', { bulan: 0, foto_wajah: true }).catch(err => { toast(err.message, 'err'); return null; });
+  const d = await A('admin_data', { bulan: 0, foto_wajah: true, kontrak: true }).catch(err => { toast(err.message, 'err'); return null; });
   if (!d) return;
   const list = d.pegawai.filter(p => !p.pending).sort((a, b) => (b.aktif - a.aktif) || a.nama.localeCompare(b.nama));
   const antre = d.pegawai.filter(p => p.pending);
   const ed = editId ? list.find(p => p.id == editId) : null;
   const SHP = daftarShift(d.pengaturan || {}).Penuh;
+  const perK = d.pengaturan.kontrak_periode || '';
+  const kontrakDari = id => (d.kontrak || []).find(k => k.pegawai_id === id && k.periode === perK);
+  const namaPeg = id => (d.pegawai.find(p => p.id === id) || {}).nama || '(dihapus)';
+  const stEmail = k => !k.owner_setuju_at ? '<span class="badge warn">Menunggu persetujuan owner</span>' : k.email_status === 'terkirim' ? '<span class="badge ok">Terkirim</span>' : k.email_status === 'gagal' ? `<span class="badge bad" title="${e(k.email_pesan)}">Gagal</span>` : '<span class="badge warn" title="Email pengirim belum disiapkan">Belum terkirim</span>';
+  const jamTampil = iso => iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const tglTampil = iso => iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   shell('pegawai', `<h1 style="margin-bottom:1rem">Data Pegawai</h1>
     <div class="share"><div class="share-ic">${ikon('link')}</div>
@@ -448,7 +548,21 @@ async function halPegawai(editId) {
           <label>NIP / No. Pegawai<input name="nip" value="${e(ed.nip)}"></label>
           <label>No. HP / WA<input name="no_hp" type="tel" value="${e(ed.no_hp)}"></label>
           <label>Email (laporan mingguan)<input name="email" type="email" value="${e(ed.email)}" placeholder="nama@gmail.com"></label>
+          <fieldset class="fs-kontrak"><legend>🔒 Data kontrak kerja</legend>
+            <label>NIK<input name="nik" inputmode="numeric" maxlength="20" value="${e(ed.nik)}"></label>
+            <div class="grid2"><label>Tempat lahir<input name="tempat_lahir" maxlength="60" value="${e(ed.tempat_lahir)}"></label>
+              <label>Tanggal lahir<input name="tgl_lahir" type="date" value="${e(ed.tgl_lahir)}"></label></div>
+            <label>Jenis kelamin<select name="jenis_kelamin"><option value="">-</option><option value="L" ${ed.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${ed.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select></label>
+            <label>Alamat<textarea name="alamat" rows="2" maxlength="200">${e(ed.alamat)}</textarea></label>
+            <div class="grid2"><label>Jabatan<input name="jabatan" maxlength="60" value="${e(ed.jabatan)}" placeholder="Barista / Kasir / …"></label>
+              <label>Gaji / upah<input name="gaji" maxlength="80" value="${e(ed.gaji)}" placeholder="Rp2.500.000 per bulan"></label></div>
+            <div class="grid2"><label>Nama bank<input name="nama_bank" maxlength="40" value="${e(ed.nama_bank)}"></label>
+              <label>No. rekening<input name="no_rekening" inputmode="numeric" maxlength="25" value="${e(ed.no_rekening)}"></label></div>
+            ${ed.foto_ktp ? `<button type="button" class="btn small" data-ktp="${ed.id}" data-nama="${e(ed.nama)}">🪪 Lihat foto KTP</button>` : '<p class="muted small">Belum ada foto KTP. Pegawai mengunggahnya dari halaman absen.</p>'}
+            ${ed.data_diri_at ? `<p class="muted small">Diisi pegawai: ${tglTampil(ed.data_diri_at)}</p>` : ''}
+          </fieldset>
           <label>Kode absen<input value="${e(ed.kode)}" disabled></label>
+          <label>ID Staf<input value="${e(ed.id_staf || 'Diberikan otomatis setelah daftar ulang selesai')}" disabled></label>
           <label class="check"><input type="checkbox" name="aktif" ${ed.aktif ? 'checked' : ''}> Pegawai aktif</label>
           <label class="check"><input type="checkbox" name="sabtu_penuh" ${ed.sabtu_penuh ? 'checked' : ''}> Sabtu masuk penuh (${SHP[0]}–${SHP[1]}, pagi sampai malam)</label>
           <div class="row-between"><button class="btn primary">Simpan</button><a class="btn" href="#pegawai">Batal</a></div>
@@ -460,9 +574,12 @@ async function halPegawai(editId) {
           <label>No. HP / WA<input name="no_hp" type="tel" inputmode="tel"></label>
           <p class="muted small">Kode absen 6 angka dibuat otomatis. Berikan kode itu ke pegawai untuk masuk.</p>
           <button class="btn primary">Tambah</button></form>`}</div>
-      <div class="card"><h2>Daftar Pegawai (${list.length})</h2><div class="table-wrap"><table class="list">
+      <div class="card"><div class="row-between"><h2>Daftar Pegawai (${list.length})</h2>
+        <button type="button" class="btn small" id="btnDataPeg">${ikon('dl')} Data kontrak (Excel)</button></div>
+        <p class="muted small">Data kontrak lengkap: ${list.filter(dataLengkap).length} dari ${list.length} pegawai.</p>
+        <div class="table-wrap"><table class="list">
         <thead><tr><th>Nama</th><th>NIP</th><th>No. HP</th><th>Kode Absen</th><th>Wajah</th><th>HP Terdaftar</th><th>Status</th><th></th></tr></thead><tbody>
-        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td><div>${e(p.nama)}</div><small class="${p.email ? 'muted' : 'txt-bad'}">${p.email ? e(p.email) : 'belum isi email'}</small></td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
+        ${list.map(p => `<tr class="${p.aktif ? '' : 'nonaktif'}"><td><div>${e(p.nama)}${p.id_staf ? ` <span class="badge info">${e(p.id_staf)}</span>` : ''}</div><small class="${p.email ? 'muted' : 'txt-bad'}">${p.email ? e(p.email) : 'belum isi email'}</small><br>${kontrakDari(p.id) ? (kontrakDari(p.id).owner_setuju_at ? `<span class="badge ok">✍️ Kontrak ${e(perK)} lengkap</span>` : '<span class="badge warn">✍️ Staf setuju, menunggu owner</span>') : dataLengkap(p) ? '<span class="badge info">📄 Data lengkap, kontrak belum</span>' : '<span class="badge warn">📄 Belum daftar ulang</span>'}${p.foto_ktp ? ` <button class="btn small" data-ktp="${p.id}" data-nama="${e(p.nama)}">🪪 KTP</button>` : ''}</td><td>${e(p.nip)}</td><td>${e(p.no_hp)}</td>
           <td><span class="kode-sel">${e(p.kode)}</span><br><button class="btn small" data-a="kode_baru" data-id="${p.id}" data-nama="${e(p.nama)}">Kode baru</button></td>
           <td>${p.wajah_at ? `<div class="wajah-cell">${fotoAcuan(p, d.foto)}<button class="btn small danger" data-a="reset_wajah" data-id="${p.id}" data-nama="${e(p.nama)}">Reset wajah</button></div>`
             : '<span class="badge" title="Selfie absen berikutnya akan menjadi acuan wajah">Belum ada</span>'}</td>
@@ -471,7 +588,33 @@ async function halPegawai(editId) {
           <td>${p.aktif ? '<span class="badge ok">Aktif</span>' : '<span class="badge">Nonaktif</span>'}${p.sabtu_penuh ? '<br><span class="badge shift-p" title="Setiap Sabtu masuk pagi sampai malam">☀️🌙 Sabtu penuh</span>' : ''}</td>
           <td><a class="btn small" href="#pegawai/${p.id}">Ubah</a></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Belum ada pegawai.</td></tr>'}
         </tbody></table></div></div>
-    </div>`);
+    </div>
+    <div class="card"><div class="row-between"><h2>🗂️ Arsip Kontrak Kerja</h2>
+      ${(d.kontrak || []).some(k => !k.owner_setuju_at) ? '<button type="button" class="btn small primary" data-k="setujui_semua" data-kid="0">✅ Setujui semua yang menunggu</button>' : ''}</div>
+      <p class="muted small">Periode aktif: <b>${e(perK || '-')}</b> · staf sudah tanda tangan ${list.filter(p => kontrakDari(p.id)).length} dari ${list.filter(p => p.aktif).length} staf aktif · disetujui owner ${list.filter(p => (kontrakDari(p.id) || {}).owner_setuju_at).length}.</p>
+      <p class="muted small">Alur: staf klik Setuju (tanda tangan elektronik) → owner klik <b>Setujui</b> di sini (tanda tangan elektronik pemilik masuk ke PDF) → klik <b>Kirim email</b> untuk mengirim PDF ke email yang didaftarkan staf. Teks kontrak diatur di menu Pengaturan.</p>
+      <div class="table-wrap"><table class="list">
+        <thead><tr><th>Nama / email staf</th><th>Staf setuju</th><th>Owner setuju</th><th>Status</th><th></th></tr></thead><tbody>
+        ${(d.kontrak || []).map(k => `<tr><td>${e(namaPeg(k.pegawai_id))}<br><small class="muted">${e(k.email)} · ${e(k.periode)}</small></td><td>${jamTampil(k.disetujui_at)}</td><td>${k.owner_setuju_at ? jamTampil(k.owner_setuju_at) : '<span class="muted">Belum</span>'}</td>
+          <td>${stEmail(k)}</td>
+          <td><div class="act act-k"><button class="btn small" data-k="pdf" data-kid="${k.id}">📄 PDF</button>${k.owner_setuju_at
+            ? `<button class="btn small ${k.email_status === 'terkirim' ? '' : 'primary'}" data-k="kirim" data-kid="${k.id}" data-nama="${e(namaPeg(k.pegawai_id))}" data-email="${e(k.email)}">📧 ${k.email_status === 'terkirim' ? 'Kirim ulang' : 'Kirim email'}</button>`
+            : `<button class="btn small primary" data-k="setujui" data-kid="${k.id}" data-nama="${e(namaPeg(k.pegawai_id))}">✅ Setujui (owner)</button>`}<button class="btn small danger" data-k="hapus" data-kid="${k.id}" data-nama="${e(namaPeg(k.pegawai_id))}">Batalkan</button></div></td></tr>`).join('')
+          || '<tr><td colspan="5" class="muted">Belum ada staf yang menyetujui kontrak.</td></tr>'}
+      </tbody></table></div></div>`);
+  root.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.k, id = +b.dataset.kid;
+    if (a === 'hapus' && !confirm(`Batalkan kontrak ${b.dataset.nama}? PDF-nya dihapus dan staf harus daftar ulang lagi.`)) return;
+    if (a === 'setujui' && !confirm(`Setujui kontrak ${b.dataset.nama} sebagai pemilik? Tanda tangan elektronik pemilik akan dibubuhkan pada PDF.`)) return;
+    if (a === 'setujui_semua' && !confirm('Setujui semua kontrak yang menunggu sebagai pemilik?')) return;
+    if (a === 'kirim' && !confirm(`Kirim PDF kontrak ke email ${b.dataset.email} (${b.dataset.nama})?`)) return;
+    b.disabled = true;
+    try {
+      const x = await A('admin_kontrak', { aksi: a, id });
+      if (a === 'pdf') { window.open(x.url, '_blank', 'noopener'); return; }
+      toast(x.pesan, 'ok', 9000); halPegawai(editId);
+    } catch (err) { b.disabled = false; toast(err.message, 'err'); }
+  });
   document.getElementById('btnSalinD').onclick = async function () { try { await navigator.clipboard.writeText(linkPegawai() + '#daftar'); this.textContent = 'Tersalin ✓'; } catch (x) {} };
   const TANYA = {
     tolak: n => `Tolak pendaftaran ${n}?`,
@@ -481,6 +624,24 @@ async function halPegawai(editId) {
     hapus: n => `Hapus ${n} beserta SEMUA data absen dan fotonya? Tidak bisa dibatalkan.`,
   };
   root.querySelectorAll('.thumb').forEach(b => b.onclick = () => lihatFoto(b.dataset.foto, b.dataset.judul));
+  root.querySelectorAll('[data-ktp]').forEach(b => b.onclick = async () => {
+    try { const x = await A('admin_pegawai', { aksi: 'ktp', id: +b.dataset.ktp }); lihatFoto(x.url, 'KTP · ' + b.dataset.nama); } catch (err) { toast(err.message, 'err'); }
+  });
+  document.getElementById('btnDataPeg').onclick = async function () {
+    this.disabled = true;
+    try {
+      await muatSkrip('vendor/xlsx.full.min.js');
+      const rows = [['No', 'ID Staf', 'Nama', 'NIK', 'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Alamat', 'No. HP / WA', 'Email', 'Jabatan', 'Gaji', 'Nama Bank', 'No. Rekening', 'Foto KTP', 'Status', 'Terdaftar', 'Data diisi', 'Kontrak ' + perK]];
+      list.forEach((p, i) => { const k = kontrakDari(p.id); rows.push([i + 1, p.id_staf || '', p.nama, p.nik || '', p.tempat_lahir || '', p.tgl_lahir || '', p.jenis_kelamin === 'L' ? 'Laki-laki' : p.jenis_kelamin === 'P' ? 'Perempuan' : '', p.alamat || '', p.no_hp || '', p.email || '', p.jabatan || '', p.gaji || '', p.nama_bank || '', p.no_rekening || '', p.foto_ktp ? 'Ada' : 'Belum', p.aktif ? 'Aktif' : 'Nonaktif', tglTampil(p.created_at), tglTampil(p.data_diri_at), k ? (k.owner_setuju_at ? 'Lengkap ' + tglTampil(k.owner_setuju_at) : 'Menunggu owner') : 'Belum']); });
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [4, 11, 28, 20, 36, 16, 28, 14, 20, 14, 20, 9, 9, 12, 12, 20].map(w => ({ wch: w }));
+      // NIK dan rekening disimpan sebagai teks agar angka panjangnya tidak berubah.
+      for (let r = 1; r < rows.length; r++) for (const c of [3, 5, 10]) { const a = XLSX.utils.encode_cell({ r, c }); if (ws[a]) ws[a].t = 's'; }
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data Pegawai');
+      XLSX.writeFile(wb, `Data-Kontrak-Pegawai-${aman(BG.C.NAMA).replace(/ /g, '-')}-${d.hari_ini}.xlsx`);
+    } catch (err) { toast(err.message, 'err'); }
+    this.disabled = false;
+  };
   root.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
     if (TANYA[a] && !confirm(TANYA[a](b.dataset.nama))) return;
@@ -524,6 +685,49 @@ function pasangLaporan(d) {
   $('lapKirim1').onclick = function () { kirim(this, { pegawai_id: +$('lapPeg').value }); };
   $('lapKirimSemua').onclick = function () { if (confirm('Kirim laporan minggu lalu ke semua pegawai yang punya email sekarang?')) kirim(this, {}); };
 }
+// Pengaturan kontrak kerja digital (teks kontrak & peraturan bisa diubah; {kunci} diisi otomatis).
+async function pasangKontrak(d) {
+  const box = document.getElementById('cardKontrak'); if (!box) return;
+  let k;
+  try { k = await A('admin_kontrak', { aksi: 'pengaturan' }); } catch (err) { document.getElementById('kStatus').textContent = err.message; return; }
+  const KUNCI = ['alamat_usaha', 'nama', 'id_staf', 'nik', 'ttl', 'jenis_kelamin', 'alamat', 'no_hp', 'email', 'jabatan', 'gaji', 'bank', 'rekening', 'tanggal', 'mulai', 'selesai', 'tempat', 'pemilik', 'periode', 'shift_siang', 'shift_malam', 'jatah_libur', 'toleransi'];
+  document.getElementById('kStatus').outerHTML = `
+    ${k.email_siap ? '' : '<div class="alert warn small">Email pengirim belum disiapkan, jadi tombol Kirim email di Arsip Kontrak belum bisa mengirim PDF. Kontrak tetap tersimpan dan bisa dikirim setelah sandi aplikasi Gmail diisi.</div>'}
+    <label class="switch"><input type="checkbox" id="k_buka" ${k.buka ? 'checked' : ''}><span></span> Buka daftar ulang & kontrak untuk staf</label>
+    <div class="grid2">
+      <label>Mulai dibuka tanggal<input type="date" id="k_mulai" value="${e(k.mulai)}"></label>
+      <label>Periode kontrak<input id="k_periode" maxlength="40" value="${e(k.periode)}" placeholder="2027"></label>
+      <label>Kontrak berakhir (opsional)<input type="date" id="k_selesai" value="${e(k.selesai)}"></label>
+      <label>Nama pemilik (Pihak Pertama)<input id="k_pemilik" maxlength="80" value="${e(k.pemilik)}" placeholder="Nama lengkap pemilik"></label>
+    </div>
+    <div class="grid2"><label>Nama usaha (kop kontrak)<input id="k_usaha" maxlength="80" value="${e(k.usaha)}" placeholder="Batang Garing Coffee"></label>
+      <label>Judul dokumen<input id="k_judul" maxlength="80" value="${e(k.judul)}"></label></div>
+    <label>Alamat usaha (tampil di kop kontrak)<textarea id="k_alamat" rows="2" maxlength="200" placeholder="Jalan, kelurahan, kecamatan, kota">${e(k.alamat_usaha)}</textarea></label>
+    <label>Isi kontrak<textarea id="k_teks" rows="14" class="mono">${e(k.kontrak)}</textarea></label>
+    <label>Peraturan kerja (lampiran)<textarea id="k_aturan" rows="10" class="mono">${e(k.peraturan)}</textarea></label>
+    <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan dan gaji diisi di menu Pegawai › Ubah. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal mulai.</p>
+    <div class="lap-aksi">
+      <button type="button" class="btn primary" id="kSimpan">Simpan pengaturan kontrak</button>
+      <select id="kPeg">${d.pegawai.filter(p => !p.pending).map(p => `<option value="${p.id}">${e(p.nama)}</option>`).join('')}</select>
+      <button type="button" class="btn" id="kContoh">Lihat contoh PDF</button>
+    </div>`;
+  const $ = id => document.getElementById(id);
+  $('kSimpan').onclick = async () => {
+    const nilai = { buka: $('k_buka').checked, mulai: $('k_mulai').value, selesai: $('k_selesai').value, periode: $('k_periode').value, pemilik: $('k_pemilik').value, usaha: $('k_usaha').value, alamat_usaha: $('k_alamat').value, judul: $('k_judul').value, kontrak: $('k_teks').value, peraturan: $('k_aturan').value };
+    try { const x = await A('admin_kontrak', { aksi: 'simpan', nilai }); toast(x.pesan); } catch (err) { toast(err.message, 'err'); }
+  };
+  $('kContoh').onclick = async function () {
+    this.disabled = true; this.textContent = 'Membuat PDF…';
+    try {
+      const x = await A('admin_kontrak', { aksi: 'contoh', pegawai_id: +$('kPeg').value });
+      const blob = await (await fetch(x.pdf)).blob(), url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = x.nama; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) { toast(err.message, 'err'); }
+    this.disabled = false; this.textContent = 'Lihat contoh PDF';
+  };
+}
+
 async function halPengaturan() {
   loading('pengaturan');
   const [d, u] = await Promise.all([A('admin_data', { bulan: 0 }), A('admin_pemakaian').catch(() => null)]).catch(err => { toast(err.message, 'err'); return [null]; });
@@ -551,9 +755,9 @@ async function halPengaturan() {
     </div>
     <div class="card"><h2>${ikon('clock')} Shift Kerja</h2>
       <span class="lbl-text">☀️ Shift Siang</span>
-      <div class="grid2"><label>Masuk<input type="time" name="siang_masuk" value="${e(s.siang_masuk)}" required></label><label>Pulang<input type="time" name="siang_pulang" value="${e(s.siang_pulang)}" required></label></div>
+      <div class="grid2"><label>Masuk<input type="time" name="siang_masuk" value="${e(s.siang_masuk)}" required></label><label>Selesai<input type="time" name="siang_pulang" value="${e(s.siang_pulang)}" required></label></div>
       <span class="lbl-text">🌙 Shift Malam</span>
-      <div class="grid2"><label>Masuk<input type="time" name="malam_masuk" value="${e(s.malam_masuk)}" required></label><label>Pulang<input type="time" name="malam_pulang" value="${e(s.malam_pulang)}" required></label></div>
+      <div class="grid2"><label>Masuk<input type="time" name="malam_masuk" value="${e(s.malam_masuk)}" required></label><label>Selesai<input type="time" name="malam_pulang" value="${e(s.malam_pulang)}" required></label></div>
       <label>Toleransi keterlambatan (menit)<input type="number" name="toleransi_menit" min="0" max="240" value="${e(s.toleransi_menit)}"></label>
       <label>Jatah cuti bulanan per pegawai (kali per bulan)<input type="number" name="jatah_libur" min="0" max="31" value="${e(s.jatah_libur || '2')}"></label>
       <p class="muted small">Pegawai menekan tombol "Cuti Bulanan" di HP-nya. Jatah tidak wajib diambil dan tidak menumpuk ke bulan berikutnya.</p>
@@ -561,7 +765,7 @@ async function halPengaturan() {
       <div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(x => `<label class="chip"><input type="checkbox" name="hari_kerja" value="${x}" ${hk.includes(x) ? 'checked' : ''}><span>${HARI[x]}</span></label>`).join('')}</div>
     </div>
     <div class="card" id="cardLaporan"><h2>📧 Laporan Mingguan via Email</h2>
-      <p class="muted small">Setiap <b>Senin pukul 08:00 WIB</b> setiap pegawai yang sudah mengisi email menerima laporan absen minggu lalu (Senin–Minggu): terlambat, tidak masuk, lupa absen pulang, dan pulang lebih awal.</p>
+      <p class="muted small">Setiap <b>Senin pukul 08:00 WIB</b> setiap pegawai yang sudah mengisi email menerima laporan absen minggu lalu (Senin–Minggu): terlambat dan tidak masuk.</p>
       ${sw('laporan_email', 'Kirim laporan mingguan otomatis')}
       <div id="lapStatus" class="muted small">Memeriksa email pengirim…</div>
       <div class="lap-aksi">
@@ -571,6 +775,10 @@ async function halPengaturan() {
         <button type="button" class="btn primary" id="lapKirimSemua">Kirim ke semua sekarang</button>
       </div>
       <div id="lapLog"></div>
+    </div>
+    <div class="card" id="cardKontrak"><h2>📝 Daftar Ulang & Kontrak Kerja Digital</h2>
+      <p class="muted small">Staf baru otomatis membaca dan menyetujui kontrak sebagai tahap kedua pendaftaran. Mulai tanggal yang ditentukan, staf lama melihat tombol <b>Daftar ulang</b> di halaman absen. Staf mengisi data diri sesuai KTP, membaca kontrak dan peraturan, lalu klik Setuju (tanda tangan elektronik). Owner lalu menyetujui dan mengirim PDF ke email staf dari menu Pegawai › Arsip Kontrak.</p>
+      <div id="kStatus" class="muted small">Memuat…</div>
     </div>
     ${u ? `<div class="card"><h2>${ikon('rekap')} Pemakaian Penyimpanan (gratis)</h2>
       <div class="usage"><div><strong>${u.absensi}</strong><span>Data absen</span></div><div><strong>${u.foto_jumlah ?? 0}</strong><span>Foto</span></div>
@@ -588,6 +796,7 @@ async function halPengaturan() {
     }, er => { info.textContent = 'Gagal membaca lokasi: ' + (er.code === 1 ? 'izin ditolak.' : 'GPS tidak tersedia.'); this.disabled = false; }, { enableHighAccuracy: true, timeout: 20000 });
   };
   pasangLaporan(d);
+  pasangKontrak(d);
   document.getElementById('fSet').onsubmit = async ev => {
     ev.preventDefault();
     const fd = new FormData(ev.target), v = Object.fromEntries(fd);

@@ -1,0 +1,166 @@
+// Kontrak kerja digital: teks bawaan, pengisian data pegawai, dan pembuatan PDF.
+import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
+
+export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan di bawah ini:
+
+1. {pemilik}, selaku pemilik {tempat}, beralamat di {alamat_usaha}, selanjutnya disebut PIHAK PERTAMA.
+
+2. Nama: {nama}
+   ID Staf: {id_staf}
+   NIK: {nik}
+   Tempat/Tgl. Lahir: {ttl}
+   Jenis Kelamin: {jenis_kelamin}
+   Alamat: {alamat}
+   No. HP: {no_hp}
+   Email: {email}
+   selanjutnya disebut PIHAK KEDUA.
+
+Kedua belah pihak sepakat mengikatkan diri dalam perjanjian kerja dengan ketentuan sebagai berikut.
+
+Pasal 1 - Jabatan dan Tugas
+PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas yang diberikan PIHAK PERTAMA dengan penuh tanggung jawab.
+
+Pasal 2 - Jangka Waktu
+Perjanjian ini berlaku sejak {mulai} sampai {selesai}, dan dapat diperpanjang atas kesepakatan kedua belah pihak.
+
+Pasal 3 - Waktu Kerja dan Libur
+Waktu kerja mengikuti jadwal shift: Shift Siang {shift_siang} dan Shift Malam {shift_malam}. Kehadiran dicatat melalui aplikasi absensi {tempat}. PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
+
+Pasal 4 - Upah
+PIHAK KEDUA menerima upah sebesar {gaji}, dibayarkan melalui transfer ke rekening {bank} nomor {rekening}.
+
+Pasal 5 - Kewajiban
+PIHAK KEDUA wajib mematuhi Peraturan Kerja {tempat} yang menjadi bagian tidak terpisahkan dari perjanjian ini, menjaga nama baik usaha, serta menjaga kerahasiaan resep, data, dan informasi usaha.
+
+Pasal 6 - Izin Sakit
+Izin tidak masuk karena sakit hanya dapat diberikan langsung oleh pemilik.
+
+Pasal 7 - Berakhirnya Perjanjian
+Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau apabila PIHAK KEDUA melakukan pelanggaran berat terhadap peraturan kerja. Pihak yang ingin mengakhiri perjanjian lebih awal wajib memberi tahu paling lambat 14 hari sebelumnya.
+
+Pasal 8 - Penutup
+Hal-hal yang belum diatur dalam perjanjian ini diselesaikan secara musyawarah. PIHAK KEDUA menyatakan bahwa data diri di atas sesuai dengan KTP. Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
+
+export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk dan absen pulang melalui aplikasi dengan selfie di lokasi.
+2. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan berulang akan mendapat teguran.
+3. Tidak masuk kerja tanpa keterangan dicatat sebagai alpa dan dapat dikenai sanksi.
+4. Cuti paling banyak {jatah_libur} hari per bulan dan diajukan melalui aplikasi pada hari yang bersangkutan.
+5. Izin sakit hanya dapat diberikan langsung oleh pemilik.
+6. Menjaga kebersihan, kerapian, dan kenyamanan area kerja serta pelanggan.
+7. Bersikap sopan dan ramah kepada pelanggan dan rekan kerja.
+8. Tidak menggunakan HP untuk keperluan pribadi saat melayani pelanggan, kecuali keadaan darurat.
+9. Dilarang mengambil, memakai, atau membawa pulang barang dan bahan milik usaha tanpa izin.
+10. Menjaga kerahasiaan resep, harga pokok, dan data usaha.
+11. Pelanggaran terhadap peraturan ini dapat dikenai teguran lisan, teguran tertulis, sampai pemutusan hubungan kerja.`;
+
+const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const HARI_PANJANG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+export const tglPanjang = (t: string) => (/^\d{4}-\d{2}-\d{2}/.test(t || "")
+  ? `${+t.slice(8, 10)} ${BULAN_PANJANG[+t.slice(5, 7) - 1]} ${t.slice(0, 4)}` : "-");
+export const hariTglPanjang = (t: string) => `${HARI_PANJANG[new Date(t.slice(0, 10) + "T00:00:00Z").getUTCDay()]}, ${tglPanjang(t)}`;
+
+// Ganti {kunci} dengan nilai. Kunci yang tidak dikenal dibiarkan apa adanya.
+export const isiTemplate = (t: string, v: Record<string, string>) =>
+  String(t || "").replace(/\{(\w+)\}/g, (m, k) => (k in v ? (v[k] || "-") : m));
+
+export type TtdElektronik = { nama: string; waktu: string; kode: string };
+export type DataPdf = {
+  tempat: string; alamatUsaha?: string; judul: string; periode: string; kontrak: string; peraturan: string;
+  pemilik: string; nama: string; tanggal: string; waktu: string; id: string; ip?: string;
+  // Tanda tangan elektronik: tt1 = PIHAK PERTAMA (pemilik), tt2 = PIHAK KEDUA (staf). Null = belum.
+  tt1?: TtdElektronik | null; tt2?: TtdElektronik | null; logo?: Uint8Array | null; contoh?: boolean;
+};
+
+export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`${d.judul} - ${d.nama}`); pdf.setAuthor(d.tempat); pdf.setCreator("Sistem Absensi " + d.tempat);
+  const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const ok = new Set(reg.getCharacterSet());
+  const bersih = (s: string) => [...String(s ?? "").replace(/\t/g, "  ")].map((ch) => (ch === "\n" || ok.has(ch.codePointAt(0)!) ? ch : "?")).join("");
+  const W = 595.28, H = 841.89, M = 56, LW = W - 2 * M;
+  const hitam = rgb(0.06, 0.09, 0.16), abu = rgb(0.4, 0.45, 0.52), hijau = rgb(0.42, 0.06, 0.1);
+  let page = pdf.addPage([W, H]), y = H - M;
+  const halBaru = () => { page = pdf.addPage([W, H]); y = H - M; };
+  const butuh = (h: number) => { if (y - h < M + 30) halBaru(); };
+  const bungkus = (teks: string, f = reg, size = 10.5, lebar = LW) => {
+    const out: string[] = [];
+    for (const baris of bersih(teks).split("\n")) {
+      const indent = (/^\s*/.exec(baris)?.[0] ?? "");
+      const kata = baris.trim().split(/\s+/).filter(Boolean);
+      if (!kata.length) { out.push(""); continue; }
+      let cur = indent;
+      for (const k of kata) {
+        const coba = cur.trim() ? cur + " " + k : indent + k;
+        if (f.widthOfTextAtSize(coba, size) > lebar && cur.trim()) { out.push(cur); cur = indent + k; } else cur = coba;
+      }
+      out.push(cur);
+    }
+    return out;
+  };
+  const tulis = (teks: string, o: { f?: any; size?: number; warna?: any; tengah?: boolean; jarak?: number } = {}) => {
+    const f = o.f ?? reg, size = o.size ?? 10.5, lh = size * 1.45;
+    for (const ln of bungkus(teks, f, size)) {
+      butuh(lh);
+      const x = o.tengah ? (W - f.widthOfTextAtSize(ln, size)) / 2 : M;
+      if (ln) page.drawText(ln, { x, y: y - size, size, font: f, color: o.warna ?? hitam });
+      y -= lh;
+    }
+    y -= o.jarak ?? 0;
+  };
+  // Kop: logo, nama usaha (huruf besar), alamat usaha.
+  const yKop = y;
+  if (d.logo) {
+    try { const img = await pdf.embedPng(d.logo); const s = 54 / img.height; page.drawImage(img, { x: M, y: yKop - 54, width: img.width * s, height: 54 }); } catch (_) { /* logo opsional */ }
+  }
+  const xKop = M + 66, lKop = W - M - xKop;
+  page.drawText(bersih(d.tempat.toUpperCase()), { x: xKop, y: yKop - 18, size: 16, font: bold, color: hijau });
+  let yA = yKop - 33;
+  for (const ln of (d.alamatUsaha ? bungkus(d.alamatUsaha, reg, 9, lKop) : []).slice(0, 2)) { page.drawText(ln, { x: xKop, y: yA, size: 9, font: reg, color: hitam }); yA -= 12; }
+  page.drawText(bersih("Dokumen kontrak kerja elektronik"), { x: xKop, y: yA, size: 8, font: reg, color: abu });
+  y = Math.min(yKop - 62, yA - 10);
+  page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1.5, color: hijau });
+  page.drawLine({ start: { x: M, y: y - 3 }, end: { x: W - M, y: y - 3 }, thickness: 0.5, color: hijau });
+  y -= 24;
+  if (d.contoh) tulis("CONTOH - BELUM DISETUJUI", { f: bold, size: 11, warna: rgb(0.72, 0.1, 0.1), tengah: true, jarak: 4 });
+  tulis(d.judul.toUpperCase(), { f: bold, size: 15, tengah: true });
+  tulis("Periode " + d.periode, { size: 10, warna: abu, tengah: true, jarak: 12 });
+  // Isi kontrak: baris "Pasal ..." ditebalkan
+  for (const par of bersih(d.kontrak).split(/\n{2,}/)) {
+    const [pertama, ...sisa] = par.split("\n");
+    if (/^\s*Pasal\b/i.test(pertama)) { butuh(40); tulis(pertama.trim(), { f: bold, size: 11 }); if (sisa.length) tulis(sisa.join("\n")); }
+    else tulis(par);
+    y -= 7;
+  }
+  // Peraturan kerja
+  butuh(60); y -= 6;
+  tulis("LAMPIRAN - PERATURAN KERJA " + d.tempat.toUpperCase(), { f: bold, size: 12, jarak: 4 });
+  tulis(d.peraturan, { jarak: 10 });
+  // Tanda tangan elektronik
+  butuh(170);
+  tulis("Perjanjian ini ditandatangani secara elektronik melalui sistem " + d.tempat + ".", { jarak: 10 });
+  const kolom = (LW - 30) / 2, yAtas = y;
+  const kotak = (x: number, judul: string, t: TtdElektronik | null | undefined, namaDefault: string, peran: string) => {
+    page.drawText(judul, { x, y: yAtas - 11, size: 10.5, font: bold, color: hitam });
+    const yk = yAtas - 22, tk = 78;
+    page.drawRectangle({ x, y: yk - tk, width: kolom, height: tk, borderColor: t ? hijau : abu, borderWidth: t ? 1.2 : 0.7, color: t ? rgb(0.98, 0.93, 0.94) : rgb(0.98, 0.98, 0.98) });
+    const baris = t
+      ? [["DITANDATANGANI SECARA ELEKTRONIK", bold, 8.5, hijau], [t.nama, bold, 10, hitam], [t.waktu, reg, 8.5, hitam], ["Kode verifikasi: " + t.kode, reg, 7.5, abu]]
+      : [[d.contoh ? "CONTOH - BELUM DITANDATANGANI" : "MENUNGGU PERSETUJUAN", bold, 8.5, abu], [namaDefault, bold, 10, hitam]];
+    let yy = yk - 16;
+    for (const [tx, f, sz, w] of baris as [string, any, number, any][]) {
+      let teks = bersih(tx); while (teks.length > 4 && f.widthOfTextAtSize(teks, sz) > kolom - 16) teks = teks.slice(0, -2);
+      page.drawText(teks, { x: x + 8, y: yy, size: sz, font: f, color: w }); yy -= sz + 7;
+    }
+    page.drawText(bersih(peran), { x, y: yk - tk - 14, size: 9, font: reg, color: abu });
+  };
+  kotak(M, "PIHAK PERTAMA", d.tt1, d.pemilik || "Pemilik " + d.tempat, "Pemilik " + d.tempat);
+  kotak(M + kolom + 30, "PIHAK KEDUA", d.tt2, d.nama, "Staf " + d.tempat);
+  y = yAtas - 130;
+  // Kaki halaman
+  const hal = pdf.getPages();
+  hal.forEach((p, i) => {
+    const t = bersih(`No. ${d.id} · ${d.tempat.toUpperCase()} · staf setuju ${d.tanggal} ${d.waktu} WIB${d.ip ? " · IP " + d.ip : ""} · Hal. ${i + 1}/${hal.length}`);
+    p.drawText(t, { x: M, y: 30, size: 7.5, font: reg, color: abu });
+  });
+  return await pdf.save();
+}

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f5132">
+<meta name="theme-color" content="#6b0f1a">
 <title>Absen Batang Garing</title>
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
@@ -24,6 +24,14 @@ let TOKEN = simpan.get('bg_token');
 
 function setMode(m) { document.body.className = 'mode-' + m; }
 function keluarSesi() { TOKEN = null; simpan.set('bg_token', null); }
+// Laporkan kegagalan di HP ke server supaya admin bisa melihat penyebab absen gagal.
+let jmlLapor = 0;
+function laporError(jenis, pesan, info) {
+  if (jmlLapor++ > 10) return;
+  try { api('lapor_error', { token: TOKEN, device: DEV, jenis, pesan: String(pesan || '').slice(0, 500), info: info || null }).catch(() => {}); } catch (x) {}
+}
+window.addEventListener('error', ev => laporError('js', ev.message, { file: ev.filename, baris: ev.lineno }));
+window.addEventListener('unhandledrejection', ev => laporError('promise', ev.reason && (ev.reason.message || ev.reason)));
 
 // ================= LOGIN =================
 function tampilLogin(pesan, info) {
@@ -33,7 +41,7 @@ function tampilLogin(pesan, info) {
     <div class="auth-brand">
       ${logo('lg')}
       <h1>Absensi<br>${e(BG.C.NAMA)}</h1>
-      <p>Absen masuk dan pulang cukup dengan selfie di lokasi. Waktu, tanggal, dan tempat tercatat otomatis.</p>
+      <p>Absen masuk cukup dengan selfie di lokasi. Waktu, tanggal, dan tempat tercatat otomatis.</p>
       <ul class="auth-points">
         <li>${ikon('cam')} Foto selfie dengan cap waktu</li>
         <li>${ikon('pin')} Lokasi GPS tervalidasi</li>
@@ -71,6 +79,67 @@ function tampilLogin(pesan, info) {
 }
 
 // ================= DAFTAR =================
+// ---------- Data diri untuk kontrak kerja (NIK, rekening, foto KTP) ----------
+let KTP = '';            // foto KTP (data URL JPEG) yang sudah diambil
+let isiDataDiri = false; // formulir data diri sedang diisi: jangan segarkan halaman
+const BANK = ['BRI', 'BCA', 'Mandiri', 'BNI', 'BSI', 'BTN', 'Bank Sumut', 'CIMB Niaga', 'Danamon', 'Permata', 'SeaBank', 'Bank Jago', 'OCBC', 'Panin'];
+function isianDataDiri(v = {}, adaKtp = false) {
+  return `
+    <label>NIK (16 angka sesuai KTP)<input name="nik" required inputmode="numeric" autocomplete="off" maxlength="20" placeholder="1207xxxxxxxxxxxx" value="${e(v.nik)}"></label>
+    <div class="grid2">
+      <label>Tempat lahir<input name="tempat_lahir" required minlength="2" maxlength="60" placeholder="sesuai KTP" value="${e(v.tempat_lahir)}"></label>
+      <label>Tanggal lahir<input name="tgl_lahir" type="date" required min="1940-01-01" max="2012-12-31" value="${e(v.tgl_lahir)}"></label>
+    </div>
+    <label>Jenis kelamin<select name="jenis_kelamin" required><option value="">Pilih…</option><option value="L" ${v.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select></label>
+    <label>Alamat lengkap sesuai KTP<textarea name="alamat" required minlength="8" maxlength="200" rows="2" placeholder="Jalan, RT/RW, desa/kelurahan, kecamatan, kota">${e(v.alamat)}</textarea></label>
+    <div class="grid2">
+      <label>Nama bank<input name="nama_bank" required list="dlBank" maxlength="40" placeholder="BRI / BCA / …" value="${e(v.nama_bank)}"></label>
+      <label>No. rekening<input name="no_rekening" required inputmode="numeric" autocomplete="off" maxlength="25" value="${e(v.no_rekening)}"></label>
+    </div>
+    <datalist id="dlBank">${BANK.map(b => `<option value="${b}">`).join('')}</datalist>
+    <p class="muted small" style="margin-top:-.4rem">Rekening atas nama sendiri, untuk pembayaran gaji.</p>
+    <span class="lbl-text">Foto KTP</span>
+    <div class="ktp-box"><img id="imgKtp" alt="Foto KTP" hidden>
+      <div class="ktp-msg" id="msgKtp">${adaKtp ? '✓ Foto KTP sudah tersimpan. Ambil ulang hanya jika ingin mengganti.' : 'Foto KTP asli, seluruh kartu terlihat dan tulisannya terbaca jelas.'}</div></div>
+    <label class="btn block" style="margin:.4rem 0 .8rem">🪪 ${adaKtp ? 'Ganti foto KTP' : 'Ambil foto KTP'}<input type="file" accept="image/*" capture="environment" id="fileKtp" hidden></label>
+    <label class="check setuju"><input type="checkbox" name="sesuai_ktp" required> <span>Saya menyatakan nama, NIK, tempat dan tanggal lahir, jenis kelamin, serta alamat yang saya isi <b>sama persis dengan KTP</b> saya. Data yang tidak sesuai dapat membatalkan kontrak kerja.</span></label>
+    <label class="check setuju"><input type="checkbox" name="setuju_data" required> Saya setuju data diri ini (NIK, rekening, foto KTP) disimpan ${e(BG.C.NAMA)} untuk pembuatan kontrak kerja dan hanya bisa dilihat admin.</label>`;
+}
+// Foto KTP diperkecil (maks 1600 px) dan dijadikan JPEG agar ringan dikirim.
+function pasangKtp() {
+  const f = document.getElementById('fileKtp'), img = document.getElementById('imgKtp'), msg = document.getElementById('msgKtp');
+  if (!f) return;
+  if (KTP) { img.src = KTP; img.hidden = false; msg.hidden = true; }
+  f.addEventListener('change', () => {
+    const file = f.files[0]; if (!file) return;
+    isiDataDiri = true;
+    msg.hidden = false; msg.textContent = 'Memproses foto…';
+    const src = new Image();
+    src.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(src.naturalWidth, src.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(src.naturalWidth * k); c.height = Math.round(src.naturalHeight * k);
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      let q = 0.85, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 2.4e6 && q > 0.4) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+      KTP = d; img.src = d; img.hidden = false; msg.hidden = true; URL.revokeObjectURL(src.src);
+    };
+    src.onerror = () => { msg.textContent = 'Foto tidak bisa dibaca. Coba ambil ulang.'; };
+    src.src = URL.createObjectURL(file);
+  });
+}
+const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null });
+function cekDataDiri(v, wajibKtp) {
+  if (v.nik.length !== 16) return 'NIK harus 16 angka. Periksa lagi sesuai KTP.';
+  if (v.tempat_lahir.length < 2) return 'Isi tempat lahir sesuai KTP.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.tgl_lahir)) return 'Isi tanggal lahir sesuai KTP.';
+  if (!['L', 'P'].includes(v.jenis_kelamin)) return 'Pilih jenis kelamin.';
+  if (v.alamat.length < 8) return 'Isi alamat lengkap sesuai KTP.';
+  if (!/^\d{6,20}$/.test(v.no_rekening)) return 'Nomor rekening harus berisi angka saja (6–20 angka).';
+  if (wajibKtp && !v.foto_ktp) return 'Ambil foto KTP dulu.';
+  if (!v.sesuai_ktp) return 'Centang pernyataan bahwa data sudah sesuai KTP.';
+  return '';
+}
+
 function tampilDaftar(pesan, v = {}) {
   setMode('auth');
   root.innerHTML = `
@@ -85,10 +154,13 @@ function tampilDaftar(pesan, v = {}) {
       <p class="muted">Data Anda akan dikirim ke admin ${e(BG.C.NAMA)}.</p>
       ${pesan ? `<div class="alert err">${e(pesan)}</div>` : ''}
       <form id="fDaftar">
-        <label>Nama lengkap<input name="nama" required minlength="3" autocomplete="name" value="${e(v.nama)}"></label>
+        <label>Nama lengkap sesuai KTP<input name="nama" required minlength="3" autocomplete="name" value="${e(v.nama)}"></label>
         <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" autocomplete="tel" value="${e(v.no_hp)}"></label>
         <label>Email<input name="email" type="email" inputmode="email" required placeholder="nama@gmail.com" autocomplete="email" value="${e(v.email)}"></label>
         <p class="muted small" style="margin-top:-.4rem">Laporan absen mingguan (telat, tidak masuk, lupa absen) dikirim ke email ini setiap Senin.</p>
+        <h3 class="sub-judul">Data untuk kontrak kerja</h3>
+        <div class="peringatan-kontrak" role="alert"><strong>⚠️ PERINGATAN</strong>PENGISIAN DATA INI BERKAITAN DENGAN KONTRAK KERJA. WAJIB DIBACA DAN DIISI DENGAN SERIUS.<span>Isi semua data sama persis dengan KTP. Data yang salah atau tidak sesuai KTP dapat membatalkan kontrak kerja.</span></div>
+        ${isianDataDiri(v)}
         <div id="secWajah"><span class="lbl-text">Foto wajah</span>
         <div class="cam cam-daftar"><video id="vWajah" playsinline autoplay muted hidden></video><canvas id="cWajah" hidden></canvas>
           <div class="cam-msg" id="mWajah">Foto wajah dipakai untuk mencocokkan selfie setiap kali Anda absen.</div></div>
@@ -104,22 +176,41 @@ function tampilDaftar(pesan, v = {}) {
       <a class="btn ghost block" href="#" style="margin-top:.7rem">Sudah punya akun? Masuk</a>
     </div></div>
   </div></main></div>`;
-  pasangWajahDaftar();
+  pasangWajahDaftar(); pasangKtp();
   let wajibWajah = true;
-  api('info').then(i => { if (i.wajah_cek === false) { wajibWajah = false; document.getElementById('secWajah').hidden = true; document.querySelector('[name=setuju_wajah]').required = false; } }).catch(() => {});
+  api('info').then(i => { if (i.kontrak_daftar) document.getElementById('btnDaftar').textContent = 'Lanjut: baca kontrak kerja'; if (i.wajah_cek === false) { wajibWajah = false; document.getElementById('secWajah').hidden = true; document.querySelector('[name=setuju_wajah]').required = false; } }).catch(() => {});
   document.getElementById('fDaftar').addEventListener('submit', async ev => {
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.target));
+    const dd = nilaiDataDiri(fd), salah = cekDataDiri(dd, true);
+    if (salah) { toast(salah, 'err'); return; }
     if (wajibWajah && !WD.vektor) { tampilInfoWajah(WD.sibuk ? 'Tunggu, wajah sedang diperiksa…' : 'Ambil foto wajah dulu sampai muncul tanda ✓.', 'bad'); return; }
-    const b = document.getElementById('btnDaftar'); b.disabled = true; b.textContent = 'Mengirim…';
-    try {
-      const r = await api('daftar', { nama: fd.nama, no_hp: fd.no_hp, email: fd.email, touch: sentuh, device: DEV,
-        wajah: WD.vektor, foto_wajah: WD.data, setuju_wajah: !!fd.setuju_wajah });
-      tutupKameraDaftar(); WD = { data: '', vektor: null };
-      if (r.token) { TOKEN = r.token; simpan.set('bg_token', TOKEN); }
-      tampilSelesaiDaftar(r);
-    } catch (err) { tampilDaftar(err.message, fd); }
+    const b = document.getElementById('btnDaftar'), teksB = b.textContent; b.disabled = true; b.textContent = 'Memeriksa data…';
+    const data = { nama: fd.nama, no_hp: fd.no_hp, email: fd.email, ...dd, touch: sentuh, device: DEV, wajah: WD.vektor, foto_wajah: WD.data, setuju_wajah: !!fd.setuju_wajah };
+    // Tahap kedua: kontrak kerja (terisi otomatis dari data tahap pertama). Akun baru selesai setelah Setuju.
+    let k;
+    try { k = await api('kontrak_pratinjau_daftar', { nama: fd.nama, no_hp: fd.no_hp, email: fd.email, ...dd, foto_ktp: null }); }
+    catch (err) { b.disabled = false; b.textContent = teksB; toast(err.message, 'err'); return; }
+    if (!k.wajib) return kirimDaftar(data, fd);
+    tutupKameraDaftar();
+    tampilKontrakDaftar(k, data, fd);
   });
+}
+async function kirimDaftar(data, fd) {
+  try {
+    const r = await api('daftar', data);
+    tutupKameraDaftar(); WD = { data: '', vektor: null }; KTP = '';
+    if (r.token) { TOKEN = r.token; simpan.set('bg_token', TOKEN); }
+    tampilSelesaiDaftar(r);
+  } catch (err) { tampilDaftar(err.message, fd); }
+}
+function tampilKontrakDaftar(k, data, fd) {
+  const kartu = root.querySelector('.auth-card');
+  kartu.innerHTML = `<div class="du-step"><span class="ok">1. Data diri</span><span class="aktif">2. Kontrak</span><span>3. Selesai</span></div>` + htmlKontrak(k, 'btnKembaliDaftar', 'Kembali ubah data');
+  kartu.scrollIntoView({ block: 'start' });
+  const btn = pasangBacaKontrak();
+  document.getElementById('btnKembaliDaftar').onclick = () => tampilDaftar('', fd);
+  btn.onclick = () => { btn.disabled = true; btn.textContent = 'Menyelesaikan pendaftaran…'; kirimDaftar({ ...data, setuju_kontrak: true }, fd); };
 }
 
 // ---------- Foto wajah saat daftar ----------
@@ -185,12 +276,175 @@ function tampilSelesaiDaftar(r) {
   history.replaceState(null, '', location.pathname);
   root.querySelector('.auth-card').innerHTML = `
     <div class="done-box" style="margin-bottom:1rem">✓ Pendaftaran ${r.otomatis ? 'berhasil' : 'terkirim'}</div>
+    ${r.id_staf ? `<div class="du-step"><span class="ok">1. Data diri</span><span class="ok">2. Kontrak</span><span class="aktif">3. Selesai</span></div>
+    <p class="muted" style="margin-bottom:.2rem">Nomor ID Staf Anda</p><div class="kode-besar kode-id">${e(r.id_staf)}</div>
+    <p class="muted small">ID Staf dipakai sebagai pengenal Anda di semua sistem ${e(BG.C.NAMA)} (absensi, penggajian, kasir). Kontrak kerja sudah Anda tanda tangani secara elektronik. Setelah pemilik menyetujui, salinan PDF dikirim ke ${e(r.email || 'email Anda')}.</p>` : ''}
     <h2>Kode absen Anda</h2>
     <div class="kode-besar">${e(r.kode)}</div>
     <p class="muted">Simpan atau foto kode ini, ${e(r.nama)}. Untuk masuk cukup ketik 6 angka ini dari HP ini. Lupa kode? Tanyakan ke admin.</p>
     ${r.otomatis ? '<button class="btn primary big block" id="btnLanjut">Mulai absen</button>'
-      : '<p class="muted">Kode bisa dipakai setelah admin menyetujui pendaftaran Anda.</p><button class="btn primary big block" id="btnLanjut">Ke halaman masuk</button>'}`;
+      : '<p class="muted">Kode bisa dipakai setelah admin menyetujui pendaftaran Anda.</p><button class="btn primary big block" id="btnLanjut">Ke halaman masuk</button>'}
+    ${r.id_staf ? '<button class="btn big block" id="btnKartuDaftar" style="margin-top:.6rem">🪪 Download kartu staf (PNG)</button>' : ''}`;
+  const bk = document.getElementById('btnKartuDaftar');
+  if (bk) bk.onclick = () => unduhKartuStaf({ nama: r.nama, id_staf: r.id_staf, kode: r.kode }, bk);
   document.getElementById('btnLanjut').onclick = () => (r.otomatis ? muatHome() : tampilLogin());
+}
+
+// ================= KARTU STAF (PNG) =================
+// Kartu ukuran KTP (85,6 x 54 mm) digambar di kanvas 1012 x 638 px lalu diunduh sebagai PNG.
+function muatGambar(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
+async function buatKartuStaf(k) {
+  try { await document.fonts.load('800 40px "Plus Jakarta Sans"'); await document.fonts.load('600 20px "Plus Jakarta Sans"'); } catch (x) {}
+  const W = 1012, H = 638, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), F = '"Plus Jakarta Sans", system-ui, sans-serif';
+  const kotakBulat = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  kotakBulat(0, 0, W, H, 36); g.save(); g.clip();
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  // Kepala hijau
+  const gr = g.createLinearGradient(0, 0, W, 190); gr.addColorStop(0, '#6b0f1a'); gr.addColorStop(1, '#8b1e2d');
+  g.fillStyle = gr; g.fillRect(0, 0, W, 190);
+  g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.arc(W - 60, 30, 170, 0, Math.PI * 2); g.fill();
+  const lg = await muatGambar('logo.png');
+  if (lg) { g.fillStyle = '#fff'; g.beginPath(); g.arc(112, 95, 66, 0, Math.PI * 2); g.fill(); g.save(); g.beginPath(); g.arc(112, 95, 60, 0, Math.PI * 2); g.clip(); g.drawImage(lg, 50, 33, 124, 124); g.restore(); }
+  g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  g.font = `800 44px ${F}`; g.fillText('BATANG GARING COFFEE', 205, 92);
+  g.font = `600 24px ${F}`; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText('KARTU IDENTITAS STAF', 207, 132);
+  // Isi
+  const nama = String(k.nama || '').toUpperCase();
+  let fs = 46; g.font = `800 ${fs}px ${F}`; while (g.measureText(nama).width > W - 120 && fs > 26) { fs -= 2; g.font = `800 ${fs}px ${F}`; }
+  g.fillStyle = '#64748b'; g.font = `600 22px ${F}`; g.fillText('NAMA', 60, 245);
+  g.fillStyle = '#0f172a'; g.font = `800 ${fs}px ${F}`; g.fillText(nama, 60, 298);
+  if (k.jabatan) { g.fillStyle = '#8b1e2d'; g.font = `600 24px ${F}`; g.fillText(String(k.jabatan), 60, 334); }
+  // Dua kotak: ID Staf & Kode absen
+  const kotak = (x, label, nilai, warna) => {
+    kotakBulat(x, 372, 430, 170, 22); g.fillStyle = '#f8e9eb'; g.fill();
+    g.fillStyle = '#475569'; g.font = `700 22px ${F}`; g.fillText(label, x + 28, 412);
+    g.fillStyle = warna; g.font = `800 64px ${F}`; g.fillText(nilai, x + 28, 500);
+  };
+  kotak(60, 'NOMOR ID STAF', k.id_staf || '-', '#6b0f1a');
+  kotak(522, 'KODE ABSEN', k.kode ? String(k.kode).split('').join(' ') : '-', '#6b0f1a');
+  g.fillStyle = '#94a3b8'; g.font = `500 19px ${F}`;
+  g.fillText('Kode absen bersifat rahasia, jangan dibagikan. Kartu ini milik ' + (BG.C.NAMA || 'Batang Garing') + '.', 60, 590);
+  g.restore();
+  g.strokeStyle = '#d1d5db'; g.lineWidth = 2; kotakBulat(1, 1, W - 2, H - 2, 36); g.stroke();
+  return await new Promise(ok => c.toBlob(ok, 'image/png'));
+}
+async function unduhKartuStaf(k, btn) {
+  const teks = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Membuat kartu…'; }
+  try {
+    const blob = await buatKartuStaf(k);
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `Kartu-Staf-${(k.id_staf || 'BGC')}-${String(k.nama || '').replace(/[^A-Za-z0-9]+/g, '-')}.png`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Kartu staf diunduh. Cek folder Download / Galeri.', 'ok');
+  } catch (err) { toast('Kartu gagal dibuat. Coba lagi.', 'err'); }
+  if (btn) { btn.disabled = false; btn.innerHTML = teks; }
+}
+
+// ================= DAFTAR ULANG & KONTRAK =================
+// Langkah 1: data diri sesuai KTP · Langkah 2: baca kontrak + peraturan, klik Setuju (tanda tangan elektronik) · Langkah 3: selesai (menunggu persetujuan pemilik, lalu PDF dikirim ke email).
+function kerangkaDU(langkah, isi) {
+  setMode('auth');
+  const L = ['Data diri', 'Kontrak', 'Selesai'];
+  root.innerHTML = `<div class="auth"><main><div class="auth-wrap du-wrap">
+    <div class="auth-form"><div class="auth-card du-card">
+      <div class="du-step">${L.map((t, i) => `<span class="${i + 1 < langkah ? 'ok' : i + 1 === langkah ? 'aktif' : ''}">${i + 1}. ${t}</span>`).join('')}</div>
+      ${isi}
+    </div></div></div></main></div>`;
+  window.scrollTo(0, 0);
+}
+async function tampilDaftarUlang(pesan) {
+  isiDataDiri = true;
+  kerangkaDU(1, '<p class="muted">Memuat data…</p>');
+  let v;
+  try { v = await api('data_diri_saya', { token: TOKEN, device: DEV }); }
+  catch (err) { isiDataDiri = false; if (err.sesi) { keluarSesi(); return tampilLogin(); } return muatUlang(err.message, 'err'); }
+  kerangkaDU(1, `
+    <h2>Daftar ulang · ${e(v.nama)}</h2>
+    <div class="peringatan-kontrak" role="alert"><strong>⚠️ PERINGATAN</strong>PENGISIAN DATA INI BERKAITAN DENGAN KONTRAK KERJA. WAJIB DIBACA DAN DIISI DENGAN SERIUS.<span>Isi semua data sama persis dengan KTP. Data yang salah atau tidak sesuai KTP dapat membatalkan kontrak kerja.</span></div>
+    <p class="muted">Periksa dan lengkapi data diri kamu. Data ini menjadi dasar kontrak kerja.</p>
+    ${pesan ? `<div class="alert err">${e(pesan)}</div>` : ''}
+    <form id="fDU">
+      <label>Nama lengkap sesuai KTP<input name="nama" required minlength="3" maxlength="80" autocomplete="name" value="${e(v.nama)}"></label>
+      <label>Email<input name="email" type="email" inputmode="email" autocomplete="email" required placeholder="nama@gmail.com" value="${e(v.email)}"></label>
+      <p class="muted small" style="margin-top:-.4rem">Kontrak PDF dan laporan absen mingguan dikirim ke email ini.</p>
+      <label>No. HP / WhatsApp<input name="no_hp" type="tel" inputmode="tel" required placeholder="081234567890" value="${e(v.no_hp)}"></label>
+      ${isianDataDiri(v, v.ada_ktp)}
+      <button class="btn primary big block" id="btnDU1">Lanjut: baca kontrak</button>
+    </form>
+    <button class="btn ghost block" id="btnBatalDU" style="margin-top:.6rem">Batal</button>`);
+  pasangKtp();
+  document.getElementById('btnBatalDU').onclick = () => { isiDataDiri = false; KTP = ''; muatHome(); };
+  document.getElementById('fDU').onsubmit = async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.target)), dd = nilaiDataDiri(fd), salah = cekDataDiri(dd, !v.ada_ktp);
+    if (salah) return toast(salah, 'err');
+    const bt = document.getElementById('btnDU1'); bt.disabled = true; bt.textContent = 'Menyimpan…';
+    try {
+      await api('simpan_data_diri', { token: TOKEN, device: DEV, nama: fd.nama, email: fd.email, no_hp: fd.no_hp, ...dd });
+      KTP = ''; tampilKontrak();
+    } catch (err) { if (err.sesi) { keluarSesi(); return tampilLogin(); } bt.disabled = false; bt.textContent = 'Lanjut: baca kontrak'; toast(err.message, 'err'); }
+  };
+}
+// Isi kontrak + peraturan untuk dibaca staf, dengan centang persetujuan dan tombol Setuju (tanda tangan elektronik).
+const paragrafKontrak = t => e(t).split(/\n{2,}/).map(p => /^\s*Pasal\b/i.test(p) ? `<p><b>${p.replace(/\n/, '</b><br>')}</p>` : `<p>${p}</p>`).join('').replace(/\n/g, '<br>');
+function htmlKontrak(k, idKembali, teksKembali) {
+  return `
+    <h2>${e(k.judul)} · ${e(k.periode)}</h2>
+    <p class="muted small">Nama, NIK, alamat, nomor HP, dan email di kontrak ini terisi otomatis dari data yang kamu isi. Baca seluruh isi kontrak dan peraturan kerja sampai selesai.</p>
+    <div class="kontrak-baca" id="kBaca">
+      <div class="kop-mini"><b>${e(String(k.tempat || '').toUpperCase())}</b>${k.alamat_usaha ? `<span>${e(k.alamat_usaha)}</span>` : ''}</div>
+      <h3>${e(k.judul)}</h3>${paragrafKontrak(k.kontrak)}
+      <h3>Peraturan Kerja ${e(k.tempat)}</h3><div class="kontrak-aturan">${e(k.peraturan).replace(/\n/g, '<br>')}</div>
+    </div>
+    <p class="muted small" id="kGeser">⬇️ Geser sampai bawah untuk melanjutkan.</p>
+    <label class="check setuju"><input type="checkbox" id="kSetuju" disabled> <span>Saya sudah membaca, memahami, dan menyetujui kontrak kerja serta peraturan kerja ${e(k.tempat)}, dan data diri saya sesuai KTP.</span></label>
+    <div class="esign-note">✍️ Dengan menekan <b>Setuju</b>, kamu menandatangani kontrak ini secara <b>elektronik</b>. Tanda tangan elektronik mencatat nama, ID Staf, waktu, dan perangkat kamu, dan berlaku sama seperti tanda tangan basah.</div>
+    <button class="btn primary big block" id="btnSetuju" disabled>✍️ Setuju & tanda tangani secara elektronik</button>
+    <button type="button" class="btn ghost block" id="${idKembali}" style="margin-top:.6rem">${teksKembali}</button>`;
+}
+function pasangBacaKontrak() {
+  const $ = id => document.getElementById(id);
+  const baca = $('kBaca'), cek = $('kSetuju'), btn = $('btnSetuju');
+  let sudahBaca = false;
+  const perbarui = () => { btn.disabled = !(sudahBaca && cek.checked); };
+  const cekBaca = () => { if (baca.scrollTop + baca.clientHeight >= baca.scrollHeight - 30) { sudahBaca = true; cek.disabled = false; $('kGeser').hidden = true; perbarui(); } };
+  baca.addEventListener('scroll', cekBaca); setTimeout(cekBaca, 100);
+  cek.onchange = perbarui;
+  return btn;
+}
+async function tampilKontrak() {
+  kerangkaDU(2, '<p class="muted">Menyiapkan kontrak…</p>');
+  let k;
+  try { k = await api('kontrak_pratinjau', { token: TOKEN, device: DEV }); }
+  catch (err) { return tampilDaftarUlang(err.message); }
+  kerangkaDU(2, htmlKontrak(k, 'btnKembaliDU', 'Kembali ke data diri'));
+  const $ = id => document.getElementById(id);
+  const btn = pasangBacaKontrak();
+  $('btnKembaliDU').onclick = () => tampilDaftarUlang();
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Menandatangani kontrak…';
+    try {
+      const r = await api('kontrak_setuju', { token: TOKEN, device: DEV, setuju: true });
+      isiDataDiri = false;
+      kerangkaDU(3, `
+        <div class="done-box" style="margin-bottom:1rem">✓ Kontrak sudah kamu tanda tangani secara elektronik</div>
+        <h2>Terima kasih!</h2>
+        ${r.id_staf ? `<p class="muted" style="margin-bottom:.2rem">Nomor ID Staf kamu</p><div class="kode-besar kode-id">${e(r.id_staf)}</div>
+        <p class="muted small">Simpan nomor ini. ID Staf dipakai sebagai pengenal kamu di semua sistem ${e(BG.C.NAMA)}, seperti absensi, penggajian, dan kasir.</p>` : ''}
+        <p>${e(r.pesan)}</p>
+        <p class="muted small">Setelah pemilik ikut menyetujui, salinan kontrak PDF dikirim ke ${e(r.email || 'email kamu')}. Cek juga folder Spam / Promosi.</p>
+        ${r.id_staf ? '<button class="btn big block" id="btnKartuDU" style="margin-bottom:.6rem">🪪 Download kartu staf (PNG)</button>' : ''}
+        <button class="btn primary big block" id="btnSelesaiDU">Kembali ke absen</button>`);
+      const bk = document.getElementById('btnKartuDU');
+      if (bk) bk.onclick = () => unduhKartuStaf({ nama: D && D.pegawai ? D.pegawai.nama : '', id_staf: r.id_staf, kode: D && D.pegawai ? D.pegawai.kode : '', jabatan: D && D.pegawai ? D.pegawai.jabatan : '' }, bk);
+      document.getElementById('btnSelesaiDU').onclick = () => muatHome();
+    } catch (err) {
+      if (err.sesi) { keluarSesi(); return tampilLogin(); }
+      btn.disabled = false; btn.textContent = '✍️ Setuju & tanda tangani secara elektronik'; toast(err.message, 'err');
+    }
+  };
 }
 
 // ================= HOME PEGAWAI =================
@@ -221,7 +475,8 @@ function shiftSaran() {
 function renderHome(flash, tipe = 'ok') {
   setMode('pegawai');
   const a = D.absen;
-  const aksi = !a ? 'masuk' : (a.status === 'Hadir' && !a.jam_pulang ? 'pulang' : null);
+  // Absen pulang dihapus: staf cukup absen masuk satu kali per hari.
+  const aksi = !a ? 'masuk' : null;
   D.aksi = aksi;
   const nm = D.pegawai.nama, bln = BULAN[+D.hari_ini.slice(5, 7)];
   const tol = D.toleransi;
@@ -236,7 +491,7 @@ function renderHome(flash, tipe = 'ok') {
     ${flash ? `<div class="alert ${tipe}">${e(flash)}</div>` : ''}
     <section class="hero">
       <div class="hero-top">
-        <div><p class="hello">Halo, ${e(nm.split(' ')[0])} 👋</p><p class="sub">${e(BG.C.NAMA)}</p></div>
+        <div><p class="hello">Halo, ${e(nm.split(' ')[0])} 👋</p><p class="sub">${e(BG.C.NAMA)}${D.pegawai.id_staf ? ` · ID ${e(D.pegawai.id_staf)}` : ''}</p></div>
         ${logo()}
       </div>
       <div class="clock-card">
@@ -250,29 +505,32 @@ function renderHome(flash, tipe = 'ok') {
       <div class="today">
         <div class="today-item"><span class="lbl">Masuk</span><strong>${jamPendek(a && a.jam_masuk)}</strong>
           ${a && terlambat(a, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : a && a.jam_masuk ? '<span class="badge ok">Tepat waktu</span>' : ''}</div>
-        <div class="today-item"><span class="lbl">Pulang</span><strong>${jamPendek(a && a.jam_pulang)}</strong>
-          ${a && a.jam_pulang ? `<span class="badge">${fmtDurasi(durasi(a))}</span>` : ''}</div>
+        <div class="today-item"><span class="lbl">Shift</span><strong>${a && a.shift ? e(a.shift) : '–'}</strong>
+          ${a && a.shift ? `<span class="badge">${(([x, y]) => x + '–' + y)(BG.jadwal(a, D.shift))}</span>` : ''}</div>
       </div>
       ${aksi === 'masuk' ? `<div class="shift-pick${Object.keys(D.shift).length === 1 ? ' satu' : ''}" role="radiogroup" aria-label="Pilih shift">
         ${Object.entries(D.shift).map(([n, [m, p]]) => `<label class="sp"><input type="radio" name="pilih_shift" value="${n}" ${n === saran ? 'checked' : ''}>
           <span><b>${n === 'Malam' ? '🌙' : n === 'Penuh' ? '☀️🌙' : '☀️'} Shift ${n}${n === 'Penuh' ? ' (Sabtu)' : ''}</b><small>${m} – ${p}</small></span></label>`).join('')}
       </div>` : ''}
       ${aksi ? `
-        <button type="button" class="cta ${aksi}" id="btnAbsen">${ikon('cam')}<span>Absen ${aksi === 'masuk' ? 'Masuk' : 'Pulang'}</span></button>
-        <p class="hint">Ambil foto selfie di ${e(D.nama_tempat)}. Waktu, tanggal, dan lokasi otomatis tercetak di foto.</p>
+        <button type="button" class="cta ${aksi}" id="btnAbsen">${ikon('cam')}<span>Absen Masuk</span></button>
+        <p class="hint">Ambil foto selfie di ${e(D.nama_tempat)}. Waktu, tanggal, dan lokasi otomatis tercetak di foto. Kamera bermasalah? Pilih "Absen tanpa foto" di layar foto.</p>
         ${aksi === 'masuk' && !D.ada_hari_ini ? `
         <div class="opsi-hari">
           <button type="button" class="btn" id="btnCuti" ${D.sisa_cuti < 1 ? 'disabled' : ''}>🏖️ Cuti Bulanan<small>Sisa ${D.sisa_cuti} dalam bulan ${bln}</small></button>
         </div>` : ''}`
       : a.status !== 'Hadir' ? `<div class="done-box info">Status hari ini: <strong>${e(a.status)}</strong>${a.keterangan ? '<br>' + e(a.keterangan) : ''}</div>`
-      : '<div class="done-box">✓ Absen hari ini sudah lengkap. Terima kasih!</div>'}
+      : `<div class="done-box">✓ Absen masuk hari ini sudah tercatat${a.jam_masuk ? ' pukul ' + jamPendek(a.jam_masuk) : ''}. Selamat bekerja!</div>`}
     </section>
-    ${D.pegawai.email ? '' : `<section class="panel email-card">
-      <h2>📧 Masukkan email kamu</h2>
-      <p class="muted small">Setiap Senin pagi kamu akan menerima laporan absen minggu lalu: terlambat, tidak masuk, atau lupa absen pulang.</p>
-      <form id="fEmail" class="email-form"><input name="email" type="email" inputmode="email" autocomplete="email" required placeholder="nama@gmail.com">
-        <button class="btn primary">Simpan</button></form>
-    </section>`}
+    ${D.pegawai.id_staf ? `<section class="panel kartu-panel">
+      <div><b>🪪 Kartu Staf</b><span class="muted small">ID ${e(D.pegawai.id_staf)} · simpan kartu berisi ID Staf dan kode absen kamu</span></div>
+      <button class="btn small primary" id="btnKartu">Download PNG</button>
+    </section>` : ''}
+    ${D.kontrak && D.kontrak.wajib ? `<section class="panel email-card kontrak-card">
+      <h2>📝 Daftar ulang & kontrak kerja ${e(D.kontrak.periode)}</h2>
+      <p class="muted small">Semua staf wajib daftar ulang: isi data diri sesuai KTP, baca kontrak dan peraturan kerja, lalu klik Setuju sebagai tanda tangan elektronik. Setelah disetujui pemilik, salinan kontrak (PDF) dikirim ke email kamu.</p>
+      <button class="btn primary big block" id="btnDaftarUlang">Daftar ulang sekarang</button>
+    </section>` : ''}
     <section class="panel">
       <div class="panel-head"><h2>Bulan ${bln}</h2></div>
       <div class="mini-stats">
@@ -284,7 +542,7 @@ function renderHome(flash, tipe = 'ok') {
         ${D.riwayat.map(r => `<li>
           <div class="h-date"><strong>${+r.tanggal.slice(8)}</strong><span>${HARI[tglObj(r.tanggal).getUTCDay()].slice(0, 3)}</span></div>
           <div class="h-body">${r.status === 'Hadir'
-            ? `<span>${r.shift ? (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Penuh' ? '☀️🌙 ' : '☀️ ') : ''}${jamPendek(r.jam_masuk)} → ${jamPendek(r.jam_pulang)}</span>${terlambat(r, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Hadir</span>'}`
+            ? `<span>${r.shift ? (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Penuh' ? '☀️🌙 ' : '☀️ ') : ''}Masuk ${jamPendek(r.jam_masuk)}</span>${terlambat(r, D.shift, tol) ? '<span class="badge late">Terlambat</span>' : '<span class="badge ok">Hadir</span>'}`
             : `<span>${e(r.keterangan || '-')}</span><span class="badge info">${e(r.status)}</span>`}</div></li>`).join('') || '<li class="empty">Belum ada absen bulan ini.</li>'}
       </ul>
     </section>
@@ -302,6 +560,26 @@ function renderHome(flash, tipe = 'ok') {
   hariTampil = D.hari_ini;
 
   document.getElementById('navAbsen').onclick = ev => { ev.preventDefault(); muatHome(); };
+  const bKartu = document.getElementById('btnKartu');
+  if (bKartu) bKartu.onclick = () => unduhKartuStaf({ nama: D.pegawai.nama, id_staf: D.pegawai.id_staf, kode: D.pegawai.kode, jabatan: D.pegawai.jabatan }, bKartu);
+  const bDU = document.getElementById('btnDaftarUlang');
+  if (bDU) bDU.onclick = () => tampilDaftarUlang();
+  const fDD = document.getElementById('fDataDiri');
+  if (fDD) {
+    pasangKtp();
+    if (isiDataDiri) document.getElementById('dtDataDiri').open = true;
+    fDD.addEventListener('input', () => { isiDataDiri = true; });
+    fDD.onsubmit = async ev => {
+      ev.preventDefault();
+      const fd = Object.fromEntries(new FormData(fDD)), dd = nilaiDataDiri(fd), salah = cekDataDiri(dd, !D.pegawai.ada_ktp);
+      if (salah) return toast(salah, 'err');
+      const bt = fDD.querySelector('button.big'); bt.disabled = true; bt.textContent = 'Menyimpan…';
+      try {
+        const x = await api('simpan_data_diri', { token: TOKEN, device: DEV, email: fd.email, no_hp: fd.no_hp, ...dd });
+        KTP = ''; isiDataDiri = false; await muatUlang(x.pesan, 'ok');
+      } catch (err) { if (err.sesi) { keluarSesi(); return tampilLogin(); } bt.disabled = false; bt.textContent = 'Simpan data diri'; toast(err.message, 'err'); }
+    };
+  }
   const fEmail = document.getElementById('fEmail');
   if (fEmail) fEmail.onsubmit = async ev => {
     ev.preventDefault();
@@ -318,7 +596,7 @@ function renderHome(flash, tipe = 'ok') {
   const bc = document.getElementById('btnCuti');
   if (bc) bc.onclick = () => {
     if (!confirm('Ambil cuti bulanan hari ini? Jatah cuti bulan ini berkurang 1.')) return;
-    kirimCutiSakit('cuti', '', bc);
+    kirimCuti('cuti', '', bc);
   };
   if (!window.isSecureContext && location.hostname !== 'localhost') {
     const w = document.createElement('div'); w.className = 'alert err';
@@ -330,7 +608,7 @@ function renderHome(flash, tipe = 'ok') {
   renderLokasi();
 }
 
-async function kirimCutiSakit(aksi, ket, btn) {
+async function kirimCuti(aksi, ket, btn) {
   btn.disabled = true;
   try {
     const r = await api('cuti_sakit', { token: TOKEN, device: DEV, aksi, keterangan: ket });
@@ -410,7 +688,9 @@ function statusLokasi() {
   const { latitude: la, longitude: lo } = pos.coords;
   if (!D.lokasi) return { ok: true, teks: 'Lokasi terbaca', cls: 'ok' };
   const d = jarak(la, lo, D.lokasi.lat, D.lokasi.lng);
-  const dalam = d <= D.lokasi.radius;
+  // Beri kelonggaran sesuai akurasi GPS (maks 50 m): di dalam ruangan GPS HP sering meleset.
+  const longgar = Math.min(Math.max(pos.coords.accuracy || 0, 0), 50);
+  const dalam = d - longgar <= D.lokasi.radius;
   return { ok: dalam || !wajibLokasi(), d, teks: (dalam ? 'Anda di ' : 'Di luar area ') + D.lokasi.nama + ' · ' + fmtJarak(d), cls: dalam ? 'ok' : 'bad' };
 }
 function cekBlok() {
@@ -440,6 +720,8 @@ function renderLokasi() {
   chip.className = 'loc-chip ' + s.cls; chip.querySelector('span').textContent = t;
   const sl = document.getElementById('sheetLoc');
   if (sl) { sl.className = 'sheet-loc ' + s.cls; sl.textContent = t; }
+  const tf = document.getElementById('btnKirimTF');
+  if (tf && !tf.dataset.kirim) tf.disabled = !s.ok || (!!D.lokasi && !pos);
   const b = document.getElementById('btnKirim');
   if (b && !b.dataset.kirim) {
     const fotoTanpaLokasi = wajibLokasi() && FOTO.data && FOTO.lat === null;
@@ -463,7 +745,7 @@ function mulaiGps() {
 let FOTO = { data: '', lat: null };
 function sheetHtml(aksi, a) {
   return `<div class="sheet" id="sheet" hidden><div class="sheet-card">
-    <div class="sheet-head"><strong>Foto Absen ${aksi === 'masuk' ? 'Masuk' : 'Pulang'} <span id="shTitle">${aksi === 'pulang' && a && a.shift ? '· Shift ' + e(a.shift) : ''}</span></strong>
+    <div class="sheet-head"><strong>Foto Absen Masuk <span id="shTitle"></span></strong>
       <button type="button" class="x" id="btnTutup" aria-label="Tutup">✕</button></div>
     <div class="cam"><video id="video" playsinline autoplay muted></video><canvas id="canvas" hidden></canvas><div class="cam-msg" id="camMsg">Membuka kamera…</div></div>
     <div class="sheet-loc" id="sheetLoc"></div>
@@ -473,6 +755,17 @@ function sheetHtml(aksi, a) {
       <div class="sheet-actions" id="actAmbil">
         <label class="btn ghost" id="lblFile" hidden>Pakai kamera HP<input type="file" accept="image/*" capture="user" id="fileCam" hidden></label>
         <button type="button" class="btn primary big" id="btnJepret">${ikon('cam')} Ambil Foto</button>
+      </div>
+      <button type="button" class="link-tf" id="btnTanpaFoto">📵 Foto tidak bisa? Absen tanpa foto</button>
+      <div class="tanpa-foto" id="tanpaFoto" hidden>
+        <p class="tf-info"><b>Absen tanpa foto</b><br>Pakai pilihan ini hanya jika kamera benar-benar tidak bisa dipakai. Lokasi GPS kamu tetap wajib di area cafe, dan absen ini ditandai untuk diperiksa admin.</p>
+        <label>Alasan foto tidak bisa diambil
+          <select id="tfAlasan"><option value="">Pilih alasan…</option><option>Kamera tidak bisa dibuka</option><option>Kamera HP rusak</option><option>Foto gagal tersimpan / memori penuh</option><option>Izin kamera ditolak browser</option><option>Lainnya</option></select></label>
+        <input id="tfLain" placeholder="Tulis alasannya" maxlength="80" hidden>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" id="btnTfBatal">Kembali ke foto</button>
+          <button type="button" class="btn primary big" id="btnKirimTF">Kirim Absen</button>
+        </div>
       </div>
       <div class="sheet-actions" id="actKirim" hidden>
         <button type="button" class="btn ghost" id="btnUlang">Ulangi</button>
@@ -494,7 +787,9 @@ function pasangKamera(aksi) {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
       video.srcObject = stream; camMsg.hidden = true; video.play().catch(() => {});
     } catch (err) {
-      camMsg.hidden = false; camMsg.textContent = 'Kamera tidak bisa dibuka di browser ini. Ketuk "Pakai kamera HP".';
+      camMsg.hidden = false; camMsg.textContent = 'Kamera tidak bisa dibuka di browser ini. Ketuk "Pakai kamera HP", atau jika tetap tidak bisa, pilih "Absen tanpa foto".';
+      $('btnTanpaFoto').classList.add('menonjol');
+      laporError('kamera', (err && (err.name + ': ' + err.message)) || 'kamera gagal');
       $('lblFile').hidden = false; $('btnJepret').hidden = true;
     }
   }
@@ -502,7 +797,7 @@ function pasangKamera(aksi) {
     sheet.hidden = true; document.body.classList.remove('noscroll');
     if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
   }
-  function tampilAmbil() { video.hidden = false; canvas.hidden = true; $('actAmbil').hidden = false; $('actKirim').hidden = true; }
+  function tampilAmbil() { video.hidden = false; canvas.hidden = true; $('actAmbil').hidden = false; $('actKirim').hidden = true; $('btnTanpaFoto').hidden = false; $('tanpaFoto').hidden = true; }
 
   // Foto + cap waktu, tanggal, lokasi
   function cetak(src, sw, sh, mirror) {
@@ -535,14 +830,22 @@ function pasangKamera(aksi) {
       lat: pos ? pos.coords.latitude : null, lng: pos ? pos.coords.longitude : null, akurasi: pos ? pos.coords.accuracy : null,
     };
     video.hidden = true; canvas.hidden = false; camMsg.hidden = true;
-    $('actAmbil').hidden = true; $('actKirim').hidden = false;
+    $('actAmbil').hidden = true; $('actKirim').hidden = false; $('btnTanpaFoto').hidden = true;
     renderLokasi();
     if (mentah) periksaWajah(mentah, FOTO);
   }
   async function periksaWajah(mentah, foto) {
     foto.cekWajah = true; renderLokasi();
     const info = $('sheetWajah'); info.hidden = false; info.className = 'sheet-loc'; info.textContent = 'Memeriksa wajah…';
-    const h = await WAJAH.baca(mentah);
+    // Batasi waktu pemeriksaan wajah agar tombol Kirim tidak macet di HP yang lambat.
+    let h;
+    try {
+      h = await Promise.race([
+        WAJAH.baca(mentah),
+        new Promise(r => setTimeout(() => r({ vektor: null, info: 'pemeriksaan wajah terlalu lama' }), 20000)),
+      ]);
+    } catch (x) { h = { vektor: null, info: 'pemeriksaan wajah error: ' + (x && x.message) }; }
+    if (h.info && h.info !== 'wajah tidak terdeteksi') laporError('wajah', h.info);
     if (FOTO !== foto) return; // foto sudah diulang
     foto.cekWajah = false; foto.wajah = h.vektor; foto.wajah_info = h.info || '';
     if (h.vektor) { info.className = 'sheet-loc ok'; info.textContent = '✓ Wajah terdeteksi'; }
@@ -550,8 +853,34 @@ function pasangKamera(aksi) {
     renderLokasi();
   }
 
-  $('btnAbsen').addEventListener('click', () => { const s = shiftDipilih(); if (s && aksi === 'masuk') $('shTitle').textContent = '· Shift ' + s; buka(); });
+  $('btnAbsen').addEventListener('click', () => { const s = shiftDipilih(); if (s) $('shTitle').textContent = '· Shift ' + s; buka(); });
   $('btnTutup').addEventListener('click', tutup);
+  // Alternatif bila foto tidak bisa diambil: absen dengan lokasi GPS + alasan, ditandai untuk admin.
+  $('btnTanpaFoto').addEventListener('click', () => {
+    $('tanpaFoto').hidden = false; $('btnTanpaFoto').hidden = true; $('actAmbil').hidden = true; $('actKirim').hidden = true;
+    FOTO = { data: '', lat: null }; $('sheetWajah').hidden = true; renderLokasi();
+  });
+  $('btnTfBatal').addEventListener('click', () => { if (stream) tampilAmbil(); else { $('tanpaFoto').hidden = true; $('btnTanpaFoto').hidden = false; $('actAmbil').hidden = false; } });
+  $('tfAlasan').addEventListener('change', () => { $('tfLain').hidden = $('tfAlasan').value !== 'Lainnya'; });
+  $('btnKirimTF').addEventListener('click', async () => {
+    const pilih = $('tfAlasan').value, lain = $('tfLain').value.trim();
+    if (!pilih) return toast('Pilih alasan foto tidak bisa diambil.', 'err');
+    if (pilih === 'Lainnya' && lain.length < 3) return toast('Tulis alasannya.', 'err');
+    if (!statusLokasi().ok || (D.lokasi && !pos)) return toast('Lokasi GPS belum terbaca atau kamu di luar area cafe.', 'err');
+    const b = $('btnKirimTF'); b.disabled = true; b.dataset.kirim = '1'; b.textContent = 'Mengirim…';
+    try {
+      const r = await api('absen', {
+        token: TOKEN, device: DEV, aksi, shift: shiftDipilih(), tanpa_foto: true, alasan_tanpa_foto: pilih === 'Lainnya' ? 'Lainnya: ' + lain : pilih,
+        lat: pos ? pos.coords.latitude : null, lng: pos ? pos.coords.longitude : null, akurasi: pos ? pos.coords.accuracy : null,
+        touch: sentuh, blok: cekBlok(), gps_flag: cekGps(), keterangan: $('fKet').value,
+      });
+      tutup(); await muatUlang(r.peringatan ? r.pesan : '', r.peringatan ? 'warn' : 'ok'); ucapan(aksi, r);
+    } catch (err) {
+      if (err.sesi) { tutup(); keluarSesi(); return tampilLogin(); }
+      laporError('kirim', err.message, { aksi, tanpa_foto: true });
+      b.disabled = false; delete b.dataset.kirim; b.textContent = 'Kirim Absen'; toast(err.message, 'err');
+    }
+  });
   $('btnJepret').addEventListener('click', () => { if (video.videoWidth) cetak(video, video.videoWidth, video.videoHeight, true); });
   $('btnUlang').addEventListener('click', () => { FOTO = { data: '', lat: null }; $('sheetWajah').hidden = true; if (stream) tampilAmbil(); else $('fileCam').click(); });
   $('fileCam').addEventListener('change', ev => {
@@ -573,6 +902,7 @@ function pasangKamera(aksi) {
       tutup(); await muatUlang(r.peringatan ? r.pesan : '', r.peringatan ? 'warn' : 'ok'); ucapan(aksi, r);
     } catch (err) {
       if (err.sesi) { tutup(); keluarSesi(); return tampilLogin(); }
+      laporError('kirim', err.message, { aksi });
       tutup(); await muatUlang(err.message, 'err');
     }
   });
@@ -585,7 +915,7 @@ let hariTampil = null, terakhirSegar = Date.now();
 function hariSekarang() { return D ? new Intl.DateTimeFormat('en-CA', { timeZone: D.tz }).format(now()) : null; }
 function sheetTerbuka() { const sh = document.getElementById('sheet'); return sh && !sh.hidden; }
 async function segarkan() {
-  if (!TOKEN || !D || !document.getElementById('jam') || sheetTerbuka()) return;
+  if (!TOKEN || !D || !document.getElementById('jam') || sheetTerbuka() || isiDataDiri) return;
   terakhirSegar = Date.now();
   try { D = await api('pegawai_home', { token: TOKEN, device: DEV }); offset = D.serverMs - Date.now(); renderHome(); }
   catch (err) { if (err.sesi) { keluarSesi(); tampilLogin(); } }
