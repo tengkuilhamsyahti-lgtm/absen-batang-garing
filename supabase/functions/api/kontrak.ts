@@ -27,32 +27,39 @@ c. menghitung, mencatat, dan memeriksa stok bahan serta barang secara rutin sesu
 d. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
 (3) Tugas tambahan sebagaimana dimaksud pada ayat (2) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak upah tambahan, kecuali disepakati lain oleh PIHAK PERTAMA.
 
-Pasal 2 - Jangka Waktu
-Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}, dan dapat diperpanjang atas kesepakatan kedua belah pihak.
+Pasal 2 - Jangka Waktu dan Perpanjangan
+(1) Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}.
+(2) Paling lambat 30 (tiga puluh) hari sebelum perjanjian berakhir, PIHAK PERTAMA melakukan evaluasi kinerja PIHAK KEDUA, antara lain kehadiran, kedisiplinan, sikap, dan hasil kerja.
+(3) Perjanjian dapat diperpanjang berdasarkan hasil evaluasi sebagaimana dimaksud pada ayat (2) dan atas kesepakatan kedua belah pihak.
 
 Pasal 3 - Kepatuhan pada Jam Kerja
 (1) Waktu kerja mengikuti jadwal shift yang ditetapkan PIHAK PERTAMA: Shift Siang {shift_siang} dan Shift Malam {shift_malam}.
 (2) PIHAK KEDUA wajib mematuhi jam kerja, yaitu datang tepat waktu sesuai shift, bekerja penuh selama jam kerja, dan tidak meninggalkan tempat kerja sebelum jam kerja selesai tanpa izin PIHAK PERTAMA.
 (3) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
 (4) Perubahan jadwal atau tukar shift hanya dapat dilakukan dengan persetujuan PIHAK PERTAMA.
+(5) Apabila diperlukan, misalnya saat ada acara atau pengunjung ramai, PIHAK KEDUA bersedia bekerja melebihi jam kerja atas permintaan PIHAK PERTAMA.
+(6) Bonus atau kompensasi atas tambahan jam kerja sebagaimana dimaksud pada ayat (5) dihitung dan dibayarkan oleh PIHAK PERTAMA.
 
 Pasal 4 - Kepatuhan pada Aturan Batang Garing
 (1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang menjadi bagian tidak terpisahkan dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan PIHAK PERTAMA kemudian.
 (2) PIHAK KEDUA wajib menjaga nama baik usaha, serta menjaga kerahasiaan resep, harga pokok, data, dan informasi usaha, baik selama maupun setelah masa kerja.
-(3) Pelanggaran terhadap aturan dapat dikenai teguran lisan, teguran tertulis, sampai pemutusan hubungan kerja sesuai berat ringannya pelanggaran.
+(3) Selama masa perjanjian, PIHAK KEDUA dilarang bekerja pada, membantu, atau menjalankan usaha lain yang sejenis atau menjadi pesaing {tempat} tanpa izin tertulis dari PIHAK PERTAMA.
+(4) Pelanggaran terhadap aturan dikenai sanksi sebagaimana diatur dalam Pasal 11.
 
 Pasal 5 - Bekerja Sepenuh Hati dan Profesional
 (1) PIHAK KEDUA wajib melaksanakan semua pekerjaan dengan sepenuh hati, sungguh-sungguh, jujur, dan bertanggung jawab.
 (2) PIHAK KEDUA wajib bersikap profesional dan tidak membawa masalah pribadi, masalah hati, masalah keluarga, maupun masalah lain dari luar ke tempat kerja, sehingga tidak mengganggu pekerjaan, pelayanan kepada pelanggan, dan hubungan dengan rekan kerja.
 (3) Apabila PIHAK KEDUA sedang menghadapi masalah yang mengganggu pekerjaan, PIHAK KEDUA dapat membicarakannya secara baik-baik dengan PIHAK PERTAMA.
+(4) PIHAK KEDUA wajib berpakaian rapi, bersih, dan sopan selama bekerja, serta menjaga kebersihan diri karena mengolah makanan dan minuman, antara lain rambut rapi atau diikat, kuku pendek dan bersih, mencuci tangan sebelum mengolah pesanan, dan tidak mengolah pesanan saat sedang sakit menular.
 
 Pasal 6 - Hak PIHAK KEDUA
 (1) PIHAK KEDUA berhak menerima hak sesuai dengan kesepakatan yang dibuat bersama PIHAK PERTAMA.
 (2) Besaran upah PIHAK KEDUA ditetapkan secara tersendiri sesuai kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening atas nama PIHAK KEDUA sebagai berikut: Bank {bank}, nomor rekening {rekening}.
-(3) PIHAK KEDUA wajib memberitahukan kepada PIHAK PERTAMA setiap perubahan rekening paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Sebelum ada pemberitahuan, pembayaran tetap dilakukan ke rekening yang tercantum pada ayat (2).
-(4) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2) atau rekening terakhir yang diberitahukan PIHAK KEDUA dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
-(5) PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
-(6) Hak lain di luar yang tercantum di atas hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
+(3) Upah dibayarkan setiap bulan pada tanggal 1 (satu) untuk masa kerja bulan sebelumnya. Apabila tanggal tersebut jatuh pada hari libur, pembayaran dilakukan pada hari kerja berikutnya.
+(4) PIHAK KEDUA wajib memberitahukan kepada PIHAK PERTAMA setiap perubahan rekening paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Sebelum ada pemberitahuan, pembayaran tetap dilakukan ke rekening yang tercantum pada ayat (2).
+(5) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2) atau rekening terakhir yang diberitahukan PIHAK KEDUA dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
+(6) PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
+(7) Hak lain di luar yang tercantum di atas hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
 
 Pasal 7 - Kekayaan Intelektual
 (1) Segala bentuk kekayaan intelektual {tempat}, termasuk namun tidak terbatas pada nama dan merek usaha, logo, menu, resep, racikan dan cara penyajian, nama produk, desain, foto, video, konten media sosial, materi promosi, serta ide dan karya lain yang dibuat, dikembangkan, atau disempurnakan oleh PIHAK KEDUA selama masa kerja atau dengan memakai fasilitas usaha, adalah milik {tempat} sepenuhnya.
@@ -68,11 +75,35 @@ Pasal 9 - Evaluasi Kondisi Usaha
 (2) PIHAK KEDUA bersedia untuk dievaluasi dan menerima hasil evaluasi tersebut, termasuk diistirahatkan (dirumahkan) untuk sementara waktu sampai kondisi usaha kembali membaik.
 (3) PIHAK PERTAMA memberitahukan hasil evaluasi kepada PIHAK KEDUA secara langsung paling lambat 7 (tujuh) hari sebelum berlaku. Hak PIHAK KEDUA selama diistirahatkan diatur berdasarkan kesepakatan kedua belah pihak.
 
-Pasal 10 - Berakhirnya Perjanjian
-Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau apabila PIHAK KEDUA melakukan pelanggaran berat terhadap perjanjian atau peraturan kerja. Pihak yang ingin mengakhiri perjanjian lebih awal wajib memberi tahu paling lambat 14 hari sebelumnya.
+Pasal 10 - Tanggung Jawab atas Barang dan Kas
+(1) PIHAK KEDUA wajib menjaga dan memakai peralatan, perlengkapan, bahan, dan barang milik {tempat} dengan baik dan hanya untuk keperluan usaha.
+(2) Kerusakan atau kehilangan barang milik usaha yang terjadi karena kelalaian atau kesengajaan PIHAK KEDUA menjadi tanggung jawab PIHAK KEDUA dan wajib diganti sesuai nilai kerugian.
+(3) PIHAK KEDUA yang bertugas memegang kas wajib mencocokkan uang kas dengan catatan penjualan pada setiap akhir shift. Selisih kurang yang tidak dapat dijelaskan menjadi tanggung jawab PIHAK KEDUA yang bertugas pada shift tersebut dan wajib diganti.
+(4) Penggantian sebagaimana dimaksud pada ayat (2) dan (3) dibicarakan bersama dan dapat diperhitungkan dari upah PIHAK KEDUA sesuai ketentuan yang berlaku.
 
-Pasal 11 - Penutup
-Hal-hal yang belum diatur dalam perjanjian ini diselesaikan secara musyawarah. PIHAK KEDUA menyatakan bahwa data diri di atas sesuai dengan KTP. Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
+Pasal 11 - Pelanggaran dan Sanksi
+(1) Pelanggaran terhadap perjanjian ini atau Peraturan Kerja dikenai sanksi secara bertahap: teguran lisan, Surat Peringatan Pertama (SP1), Surat Peringatan Kedua (SP2), dan Surat Peringatan Ketiga (SP3). Setiap surat peringatan berlaku selama 6 (enam) bulan.
+(2) Apabila PIHAK KEDUA kembali melakukan pelanggaran selama SP3 masih berlaku, PIHAK PERTAMA berhak mengakhiri perjanjian ini.
+(3) Yang termasuk pelanggaran berat antara lain:
+a. mencuri, menggelapkan, atau menipu, termasuk memanipulasi absensi, catatan penjualan, atau uang kas;
+b. datang dalam keadaan mabuk, atau membawa, memakai, maupun mengedarkan minuman keras atau narkoba di tempat kerja;
+c. berkelahi, menganiaya, mengancam, menghina, atau melecehkan pelanggan, rekan kerja, maupun PIHAK PERTAMA;
+d. dengan sengaja merusak atau menghilangkan barang milik usaha;
+e. membocorkan rahasia usaha atau melanggar Pasal 7 tentang Kekayaan Intelektual;
+f. tidak masuk kerja 5 (lima) hari berturut-turut tanpa keterangan yang sah;
+g. melakukan perbuatan lain yang diancam pidana.
+(4) Pelanggaran berat dapat langsung dikenai pengakhiran perjanjian tanpa melalui tahapan sanksi pada ayat (1), dan tidak menghapus kewajiban PIHAK KEDUA untuk mengganti kerugian.
+
+Pasal 12 - Berakhirnya Perjanjian dan Pengunduran Diri
+(1) Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau karena pelanggaran sebagaimana diatur dalam Pasal 11.
+(2) PIHAK KEDUA yang ingin mengundurkan diri wajib memberitahukan secara tertulis kepada PIHAK PERTAMA paling lambat 14 (empat belas) hari sebelum hari terakhir bekerja, dan tetap bekerja seperti biasa sampai hari terakhir tersebut. PIHAK PERTAMA yang ingin mengakhiri perjanjian lebih awal di luar pelanggaran berat juga wajib memberitahukan paling lambat 14 (empat belas) hari sebelumnya.
+(3) Sebelum hari terakhir bekerja, PIHAK KEDUA wajib menyerahkan kembali seluruh barang milik usaha yang dipegangnya, seperti kunci, peralatan, perlengkapan kerja, serta akun dan kata sandi media sosial atau aplikasi usaha, dan menyelesaikan serah terima pekerjaan.
+(4) Sisa upah PIHAK KEDUA dan kewajiban yang belum selesai, termasuk penggantian sebagaimana diatur dalam Pasal 10, diselesaikan paling lambat pada tanggal pembayaran upah berikutnya.
+
+Pasal 13 - Penyelesaian Perselisihan dan Penutup
+(1) Hal-hal yang belum diatur dalam perjanjian ini, serta setiap perselisihan yang timbul antara kedua belah pihak, diselesaikan secara musyawarah untuk mufakat.
+(2) PIHAK KEDUA menyatakan bahwa data diri di atas sesuai dengan KTP.
+(3) Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
 
 export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk melalui aplikasi dengan selfie di lokasi. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
 2. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan berulang akan mendapat teguran.
