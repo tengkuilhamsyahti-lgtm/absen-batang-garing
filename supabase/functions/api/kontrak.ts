@@ -27,7 +27,8 @@ Pasal 1 - Jabatan dan Tugas
 a. menjaga kebersihan dan kerapian {tempat}, termasuk area kerja, peralatan, meja pelanggan, dan lingkungan sekitarnya;
 b. menjaga ketertiban, keamanan, dan ketenteraman {tempat} agar pelanggan dan rekan kerja merasa nyaman;
 c. menghitung, mencatat, dan memeriksa stok bahan serta barang secara rutin sesuai jadwal yang ditetapkan PIHAK PERTAMA;
-d. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
+d. berbelanja bahan dan perlengkapan usaha, termasuk membeli es, sesuai arahan PIHAK PERTAMA, serta menyerahkan nota dan sisa uang belanja kepada PIHAK PERTAMA;
+e. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
 (3) Tugas tambahan sebagaimana dimaksud pada ayat (2) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak atas upah tambahan, kecuali ditentukan lain oleh PIHAK PERTAMA.
 
 Pasal 2 - Jangka Waktu dan Perpanjangan
