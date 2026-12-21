@@ -695,7 +695,8 @@ async function pasangKontrak(d) {
     ${k.email_siap ? '' : '<div class="alert warn small">Email pengirim belum disiapkan, jadi tombol Kirim email di Arsip Kontrak belum bisa mengirim PDF. Kontrak tetap tersimpan dan bisa dikirim setelah sandi aplikasi Gmail diisi.</div>'}
     <label class="switch"><input type="checkbox" id="k_buka" ${k.buka ? 'checked' : ''}><span></span> Buka daftar ulang & kontrak untuk staf</label>
     <div class="grid2">
-      <label>Mulai dibuka tanggal<input type="date" id="k_mulai" value="${e(k.mulai)}"></label>
+      <label>Daftar ulang dibuka tanggal<input type="date" id="k_mulai" value="${e(k.mulai)}"></label>
+      <label>Kontrak berlaku sejak<input type="date" id="k_berlaku" value="${e(k.berlaku)}"></label>
       <label>Periode kontrak<input id="k_periode" maxlength="40" value="${e(k.periode)}" placeholder="2027"></label>
       <label>Kontrak berakhir (opsional)<input type="date" id="k_selesai" value="${e(k.selesai)}"></label>
       <label>Nama pemilik (Pihak Pertama)<input id="k_pemilik" maxlength="80" value="${e(k.pemilik)}" placeholder="Nama lengkap pemilik"></label>
@@ -705,7 +706,7 @@ async function pasangKontrak(d) {
     <label>Alamat usaha (tampil di kop kontrak)<textarea id="k_alamat" rows="2" maxlength="200" placeholder="Jalan, kelurahan, kecamatan, kota">${e(k.alamat_usaha)}</textarea></label>
     <label>Isi kontrak<textarea id="k_teks" rows="14" class="mono">${e(k.kontrak)}</textarea></label>
     <label>Peraturan kerja (lampiran)<textarea id="k_aturan" rows="10" class="mono">${e(k.peraturan)}</textarea></label>
-    <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan dan gaji diisi di menu Pegawai › Ubah. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal mulai.</p>
+    <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan diisi di menu Pegawai › Ubah. Gaji tidak dicantumkan di kontrak bawaan. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal berlaku (mis. 1 Januari 2027 sampai 31 Desember 2027). Staf baru yang mendaftar setelah tanggal berlaku mendapat kontrak sejak tanggal pendaftarannya.</p>
     <div class="lap-aksi">
       <button type="button" class="btn primary" id="kSimpan">Simpan pengaturan kontrak</button>
       <select id="kPeg">${d.pegawai.filter(p => !p.pending).map(p => `<option value="${p.id}">${e(p.nama)}</option>`).join('')}</select>
@@ -713,7 +714,7 @@ async function pasangKontrak(d) {
     </div>`;
   const $ = id => document.getElementById(id);
   $('kSimpan').onclick = async () => {
-    const nilai = { buka: $('k_buka').checked, mulai: $('k_mulai').value, selesai: $('k_selesai').value, periode: $('k_periode').value, pemilik: $('k_pemilik').value, usaha: $('k_usaha').value, alamat_usaha: $('k_alamat').value, judul: $('k_judul').value, kontrak: $('k_teks').value, peraturan: $('k_aturan').value };
+    const nilai = { buka: $('k_buka').checked, mulai: $('k_mulai').value, berlaku: $('k_berlaku').value, selesai: $('k_selesai').value, periode: $('k_periode').value, pemilik: $('k_pemilik').value, usaha: $('k_usaha').value, alamat_usaha: $('k_alamat').value, judul: $('k_judul').value, kontrak: $('k_teks').value, peraturan: $('k_aturan').value };
     try { const x = await A('admin_kontrak', { aksi: 'simpan', nilai }); toast(x.pesan); } catch (err) { toast(err.message, 'err'); }
   };
   $('kContoh').onclick = async function () {

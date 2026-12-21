@@ -212,12 +212,17 @@ const periodeKontrak = (s: Record<string, string>) => teks(s.kontrak_periode, 40
 // Nama & alamat usaha untuk kop dan isi kontrak.
 const namaUsaha = (s: Record<string, string>) => teks(s.kontrak_usaha, 80) || "Batang Garing Coffee";
 const alamatUsaha = (s: Record<string, string>) => teks(s.kontrak_alamat_usaha, 200);
+const berlakuKontrak = (s: Record<string, string>, tgl: string) => /^\d{4}-\d{2}-\d{2}$/.test(s.kontrak_berlaku || "") ? s.kontrak_berlaku
+  : /^\d{4}$/.test(periodeKontrak(s)) ? periodeKontrak(s) + "-01-01" : (s.kontrak_mulai || tgl);
 // baru = staf baru yang menandatangani saat pendaftaran: kontrak berlaku sejak tanggal pendaftaran.
 function nilaiKontrak(p: any, s: Record<string, string>, tgl: string, baru = false): Record<string, string> {
   const sh = daftarShift(s) as Record<string, string[]>;
   const tempat = namaUsaha(s);
-  const mulai = baru ? tgl : (s.kontrak_mulai || tgl);
-  const selesai = new Date(mulai + "T00:00:00Z"); selesai.setUTCFullYear(selesai.getUTCFullYear() + 1);
+  // Kontrak berlaku sejak tanggal yang diatur admin; bawaan 1 Januari tahun periode (mis. periode 2027 -> 1 Januari 2027).
+  // Staf baru yang mendaftar setelah tanggal itu: kontrak berlaku sejak tanggal pendaftaran.
+  const berlaku = berlakuKontrak(s, tgl);
+  const mulai = baru && tgl > berlaku ? tgl : berlaku;
+  const selesai = new Date(mulai + "T00:00:00Z"); selesai.setUTCFullYear(selesai.getUTCFullYear() + 1); selesai.setUTCDate(selesai.getUTCDate() - 1);
   return {
     tanggal: hariTglPanjang(tgl), tempat, alamat_usaha: alamatUsaha(s) || "-", pemilik: s.kontrak_pemilik || "Pemilik " + tempat, periode: periodeKontrak(s),
     nama: p.nama, id_staf: p.id_staf || "(diberikan setelah kontrak disetujui)", nik: p.nik,
@@ -907,7 +912,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     switch (b.aksi) {
       case "pengaturan":
         return {
-          buka: s.kontrak_buka === "1", mulai: s.kontrak_mulai || "", selesai: s.kontrak_selesai || "", periode: periodeKontrak(s), pemilik: s.kontrak_pemilik || "",
+          buka: s.kontrak_buka === "1", mulai: s.kontrak_mulai || "", berlaku: berlakuKontrak(s, sekarang().tgl), selesai: s.kontrak_selesai || "", periode: periodeKontrak(s), pemilik: s.kontrak_pemilik || "",
           usaha: namaUsaha(s), alamat_usaha: alamatUsaha(s),
           judul: s.kontrak_judul || "PERJANJIAN KERJA", kontrak: s.kontrak_teks?.trim() ? s.kontrak_teks : KONTRAK_DEFAULT,
           peraturan: s.peraturan_teks?.trim() ? s.peraturan_teks : PERATURAN_DEFAULT, email_siap: !!pengirim(),
@@ -917,7 +922,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const tgl = (x: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(x ?? "")) ? String(x) : "";
         if (!tgl(v.mulai)) gagal("Isi tanggal mulai daftar ulang.");
         const out: Record<string, string> = {
-          kontrak_buka: v.buka ? "1" : "0", kontrak_mulai: tgl(v.mulai), kontrak_selesai: tgl(v.selesai), kontrak_periode: teks(v.periode, 40) || "2027",
+          kontrak_buka: v.buka ? "1" : "0", kontrak_mulai: tgl(v.mulai), kontrak_berlaku: tgl(v.berlaku), kontrak_selesai: tgl(v.selesai), kontrak_periode: teks(v.periode, 40) || "2027",
           kontrak_pemilik: teks(v.pemilik, 80), kontrak_usaha: teks(v.usaha, 80) || "Batang Garing Coffee", kontrak_alamat_usaha: teks(v.alamat_usaha, 200), kontrak_judul: teks(v.judul, 80) || "PERJANJIAN KERJA",
           kontrak_teks: String(v.kontrak ?? "").slice(0, 20000), peraturan_teks: String(v.peraturan ?? "").slice(0, 20000),
         };

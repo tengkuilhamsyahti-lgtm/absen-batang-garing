@@ -21,7 +21,7 @@ Pasal 1 - Jabatan dan Tugas
 PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas yang diberikan PIHAK PERTAMA dengan penuh tanggung jawab.
 
 Pasal 2 - Jangka Waktu
-Perjanjian ini berlaku sejak {mulai} sampai {selesai}, dan dapat diperpanjang atas kesepakatan kedua belah pihak.
+Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}, dan dapat diperpanjang atas kesepakatan kedua belah pihak.
 
 Pasal 3 - Kepatuhan pada Jam Kerja
 (1) Waktu kerja mengikuti jadwal shift yang ditetapkan PIHAK PERTAMA: Shift Siang {shift_siang} dan Shift Malam {shift_malam}.
@@ -41,7 +41,7 @@ Pasal 5 - Bekerja Sepenuh Hati dan Profesional
 
 Pasal 6 - Hak PIHAK KEDUA
 (1) PIHAK KEDUA berhak menerima hak sesuai dengan kesepakatan yang dibuat bersama PIHAK PERTAMA.
-(2) PIHAK KEDUA menerima upah sebesar {gaji}, dibayarkan melalui transfer ke rekening {bank} nomor {rekening}.
+(2) Besaran upah PIHAK KEDUA ditetapkan secara tersendiri sesuai kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening {bank} nomor {rekening}.
 (3) PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
 (4) Hak lain di luar yang tercantum di atas hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
 
@@ -54,10 +54,15 @@ Pasal 7 - Kekayaan Intelektual
 Pasal 8 - Izin Sakit
 Izin tidak masuk karena sakit hanya dapat diberikan langsung oleh pemilik.
 
-Pasal 9 - Berakhirnya Perjanjian
+Pasal 9 - Evaluasi Kondisi Usaha
+(1) Apabila dalam jangka waktu 3 (tiga) bulan berturut-turut {tempat} tidak dapat memenuhi kebutuhan dasar operasional usahanya, PIHAK PERTAMA berhak melakukan evaluasi terhadap kebutuhan dan jumlah staf.
+(2) PIHAK KEDUA bersedia untuk dievaluasi dan menerima hasil evaluasi tersebut, termasuk diistirahatkan (dirumahkan) untuk sementara waktu sampai kondisi usaha kembali membaik.
+(3) PIHAK PERTAMA memberitahukan hasil evaluasi kepada PIHAK KEDUA secara langsung paling lambat 7 (tujuh) hari sebelum berlaku. Hak PIHAK KEDUA selama diistirahatkan diatur berdasarkan kesepakatan kedua belah pihak.
+
+Pasal 10 - Berakhirnya Perjanjian
 Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau apabila PIHAK KEDUA melakukan pelanggaran berat terhadap perjanjian atau peraturan kerja. Pihak yang ingin mengakhiri perjanjian lebih awal wajib memberi tahu paling lambat 14 hari sebelumnya.
 
-Pasal 10 - Penutup
+Pasal 11 - Penutup
 Hal-hal yang belum diatur dalam perjanjian ini diselesaikan secara musyawarah. PIHAK KEDUA menyatakan bahwa data diri di atas sesuai dengan KTP. Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
 
 export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk melalui aplikasi dengan selfie di lokasi. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
