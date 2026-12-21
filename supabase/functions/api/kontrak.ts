@@ -3,20 +3,23 @@ import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 
 export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan di bawah ini:
 
-1. {pemilik}, selaku pemilik {tempat}, beralamat di {alamat_usaha}, selanjutnya disebut PIHAK PERTAMA.
+1. Nama: {pemilik}
+   Jabatan: Pemilik {tempat}
+   Alamat: {alamat_usaha}
+   selanjutnya disebut PIHAK PERTAMA.
 
 2. Nama: {nama}
    ID Staf: {id_staf}
    NIK: {nik}
-   Tempat/Tgl. Lahir: {ttl}
+   Tempat, Tgl. Lahir: {ttl}
    Jenis Kelamin: {jenis_kelamin}
    Alamat: {alamat}
    No. HP: {no_hp}
    Email: {email}
-   Rekening Gaji: {bank} No. {rekening} a.n. {nama}
+   Rekening Gaji: Bank {bank}, No. {rekening}, a.n. {nama}
    selanjutnya disebut PIHAK KEDUA.
 
-Kedua belah pihak sepakat mengikatkan diri dalam perjanjian kerja dengan ketentuan sebagai berikut.
+Kedua belah pihak sepakat untuk mengikatkan diri dalam Perjanjian Kerja dengan ketentuan sebagai berikut:
 
 Pasal 1 - Jabatan dan Tugas
 (1) PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas yang diberikan PIHAK PERTAMA dengan penuh tanggung jawab.
@@ -25,7 +28,7 @@ a. menjaga kebersihan dan kerapian {tempat}, termasuk area kerja, peralatan, mej
 b. menjaga ketertiban, keamanan, dan ketenteraman {tempat} agar pelanggan dan rekan kerja merasa nyaman;
 c. menghitung, mencatat, dan memeriksa stok bahan serta barang secara rutin sesuai jadwal yang ditetapkan PIHAK PERTAMA;
 d. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
-(3) Tugas tambahan sebagaimana dimaksud pada ayat (2) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak upah tambahan, kecuali disepakati lain oleh PIHAK PERTAMA.
+(3) Tugas tambahan sebagaimana dimaksud pada ayat (2) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak atas upah tambahan, kecuali ditentukan lain oleh PIHAK PERTAMA.
 
 Pasal 2 - Jangka Waktu dan Perpanjangan
 (1) Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}.
@@ -33,58 +36,58 @@ Pasal 2 - Jangka Waktu dan Perpanjangan
 (3) Perjanjian dapat diperpanjang berdasarkan hasil evaluasi sebagaimana dimaksud pada ayat (2) dan atas kesepakatan kedua belah pihak.
 
 Pasal 3 - Kepatuhan pada Jam Kerja
-(1) Waktu kerja mengikuti jadwal shift yang ditetapkan PIHAK PERTAMA: Shift Siang {shift_siang} dan Shift Malam {shift_malam}.
+(1) Waktu kerja mengikuti jadwal shift yang ditetapkan oleh PIHAK PERTAMA, yaitu Shift Siang pukul {shift_siang} dan Shift Malam pukul {shift_malam}.
 (2) PIHAK KEDUA wajib mematuhi jam kerja, yaitu datang tepat waktu sesuai shift, bekerja penuh selama jam kerja, dan tidak meninggalkan tempat kerja sebelum jam kerja selesai tanpa izin PIHAK PERTAMA.
-(3) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
+(3) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Setiap keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
 (4) Perubahan jadwal atau tukar shift hanya dapat dilakukan dengan persetujuan PIHAK PERTAMA.
-(5) Apabila diperlukan, misalnya saat ada acara atau pengunjung ramai, PIHAK KEDUA bersedia bekerja melebihi jam kerja atas permintaan PIHAK PERTAMA.
+(5) Apabila diperlukan, misalnya saat ada acara atau pengunjung sedang ramai, PIHAK KEDUA bersedia bekerja melebihi jam kerja atas permintaan PIHAK PERTAMA.
 (6) Bonus atau kompensasi atas tambahan jam kerja sebagaimana dimaksud pada ayat (5) dihitung dan dibayarkan oleh PIHAK PERTAMA.
 
 Pasal 4 - Kepatuhan pada Aturan Batang Garing
-(1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang menjadi bagian tidak terpisahkan dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan PIHAK PERTAMA kemudian.
-(2) PIHAK KEDUA wajib menjaga nama baik usaha, serta menjaga kerahasiaan resep, harga pokok, data, dan informasi usaha, baik selama maupun setelah masa kerja.
+(1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang menjadi bagian tidak terpisahkan dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan oleh PIHAK PERTAMA di kemudian hari.
+(2) PIHAK KEDUA wajib menjaga nama baik usaha dan menjaga kerahasiaan resep, harga pokok, data, dan informasi usaha, baik selama maupun setelah masa kerja.
 (3) Selama masa perjanjian, PIHAK KEDUA dilarang bekerja pada, membantu, atau menjalankan usaha lain yang sejenis atau menjadi pesaing {tempat} tanpa izin tertulis dari PIHAK PERTAMA.
-(4) Pelanggaran terhadap aturan dikenai sanksi sebagaimana diatur dalam Pasal 11.
+(4) Pelanggaran terhadap aturan tersebut dikenai sanksi sebagaimana diatur dalam Pasal 11.
 
 Pasal 5 - Bekerja Sepenuh Hati dan Profesional
 (1) PIHAK KEDUA wajib melaksanakan semua pekerjaan dengan sepenuh hati, sungguh-sungguh, jujur, dan bertanggung jawab.
-(2) PIHAK KEDUA wajib bersikap profesional dan tidak membawa masalah pribadi, masalah hati, masalah keluarga, maupun masalah lain dari luar ke tempat kerja, sehingga tidak mengganggu pekerjaan, pelayanan kepada pelanggan, dan hubungan dengan rekan kerja.
+(2) PIHAK KEDUA wajib bersikap profesional dan tidak membawa masalah pribadi, masalah hati, masalah keluarga, maupun masalah lain dari luar ke tempat kerja, agar tidak mengganggu pekerjaan, pelayanan kepada pelanggan, dan hubungan dengan rekan kerja.
 (3) Apabila PIHAK KEDUA sedang menghadapi masalah yang mengganggu pekerjaan, PIHAK KEDUA dapat membicarakannya secara baik-baik dengan PIHAK PERTAMA.
-(4) PIHAK KEDUA wajib berpakaian rapi, bersih, dan sopan selama bekerja, serta menjaga kebersihan diri karena mengolah makanan dan minuman, antara lain rambut rapi atau diikat, kuku pendek dan bersih, mencuci tangan sebelum mengolah pesanan, dan tidak mengolah pesanan saat sedang sakit menular.
+(4) PIHAK KEDUA wajib berpakaian rapi, bersih, dan sopan selama bekerja. Karena bekerja dengan makanan dan minuman, PIHAK KEDUA juga wajib menjaga kebersihan diri, antara lain rambut rapi atau diikat, kuku pendek dan bersih, mencuci tangan sebelum mengolah pesanan, dan tidak mengolah pesanan saat menderita penyakit menular.
 
 Pasal 6 - Hak PIHAK KEDUA
 (1) PIHAK KEDUA berhak menerima hak sesuai dengan kesepakatan yang dibuat bersama PIHAK PERTAMA.
-(2) Besaran upah PIHAK KEDUA ditetapkan secara tersendiri sesuai kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening atas nama PIHAK KEDUA sebagai berikut: Bank {bank}, nomor rekening {rekening}.
+(2) Besaran upah PIHAK KEDUA ditetapkan tersendiri berdasarkan kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening atas nama PIHAK KEDUA di Bank {bank} dengan nomor rekening {rekening}.
 (3) Upah dibayarkan setiap bulan pada tanggal 1 (satu) untuk masa kerja bulan sebelumnya. Apabila tanggal tersebut jatuh pada hari libur, pembayaran dilakukan pada hari kerja berikutnya.
-(4) PIHAK KEDUA wajib memberitahukan kepada PIHAK PERTAMA setiap perubahan rekening paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Sebelum ada pemberitahuan, pembayaran tetap dilakukan ke rekening yang tercantum pada ayat (2).
-(5) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2) atau rekening terakhir yang diberitahukan PIHAK KEDUA dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
-(6) PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
-(7) Hak lain di luar yang tercantum di atas hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
+(4) PIHAK KEDUA wajib memberitahukan setiap perubahan rekening kepada PIHAK PERTAMA paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Selama belum ada pemberitahuan, pembayaran tetap dilakukan ke rekening sebagaimana tercantum pada ayat (2).
+(5) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2), atau ke rekening terakhir yang diberitahukan oleh PIHAK KEDUA, dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
+(6) PIHAK KEDUA berhak atas libur (cuti) sebanyak {jatah_libur} hari setiap bulan, yang diajukan melalui aplikasi absensi.
+(7) Hak lain di luar yang tercantum dalam pasal ini hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
 
 Pasal 7 - Kekayaan Intelektual
-(1) Segala bentuk kekayaan intelektual {tempat}, termasuk namun tidak terbatas pada nama dan merek usaha, logo, menu, resep, racikan dan cara penyajian, nama produk, desain, foto, video, konten media sosial, materi promosi, serta ide dan karya lain yang dibuat, dikembangkan, atau disempurnakan oleh PIHAK KEDUA selama masa kerja atau dengan memakai fasilitas usaha, adalah milik {tempat} sepenuhnya.
-(2) PIHAK PERTAMA berhak penuh untuk memakai, mengubah, mengembangkan, menjual, dan mendaftarkan seluruh kekayaan intelektual tersebut tanpa memerlukan izin dan tanpa kewajiban memberi imbalan tambahan kepada PIHAK KEDUA di luar hak yang telah disepakati.
-(3) PIHAK KEDUA tidak dapat mengklaim, mengakui sebagai miliknya, mendaftarkan atas namanya, menjual, atau memakai kekayaan intelektual tersebut untuk kepentingan pribadi maupun pihak lain, baik selama maupun setelah masa kerja berakhir, tanpa izin tertulis dari PIHAK PERTAMA.
+(1) Segala bentuk kekayaan intelektual {tempat}, termasuk namun tidak terbatas pada nama dan merek usaha, logo, menu, resep, racikan dan cara penyajian, nama produk, desain, foto, video, konten media sosial, materi promosi, serta ide dan karya lain yang dibuat, dikembangkan, atau disempurnakan oleh PIHAK KEDUA selama masa kerja atau dengan memakai fasilitas usaha, sepenuhnya menjadi milik {tempat}.
+(2) PIHAK PERTAMA berhak sepenuhnya untuk memakai, mengubah, mengembangkan, menjual, dan mendaftarkan seluruh kekayaan intelektual tersebut tanpa memerlukan izin dari PIHAK KEDUA dan tanpa kewajiban memberikan imbalan tambahan kepada PIHAK KEDUA di luar hak yang telah disepakati.
+(3) PIHAK KEDUA dilarang mengklaim, mengakui sebagai miliknya, mendaftarkan atas namanya, menjual, atau memakai kekayaan intelektual tersebut untuk kepentingan pribadi maupun pihak lain, baik selama maupun setelah masa kerja berakhir, tanpa izin tertulis dari PIHAK PERTAMA.
 (4) Pelanggaran terhadap pasal ini merupakan pelanggaran berat, dan PIHAK PERTAMA berhak menuntut ganti rugi sesuai ketentuan hukum yang berlaku.
 
 Pasal 8 - Izin Sakit
-Izin tidak masuk karena sakit hanya dapat diberikan langsung oleh pemilik.
+Izin tidak masuk kerja karena sakit hanya dapat diberikan secara langsung oleh PIHAK PERTAMA.
 
 Pasal 9 - Evaluasi Kondisi Usaha
-(1) Apabila dalam jangka waktu 3 (tiga) bulan berturut-turut {tempat} tidak dapat memenuhi kebutuhan dasar operasional usahanya, PIHAK PERTAMA berhak melakukan evaluasi terhadap kebutuhan dan jumlah staf.
-(2) PIHAK KEDUA bersedia untuk dievaluasi dan menerima hasil evaluasi tersebut, termasuk diistirahatkan (dirumahkan) untuk sementara waktu sampai kondisi usaha kembali membaik.
-(3) PIHAK PERTAMA memberitahukan hasil evaluasi kepada PIHAK KEDUA secara langsung paling lambat 7 (tujuh) hari sebelum berlaku. Hak PIHAK KEDUA selama diistirahatkan diatur berdasarkan kesepakatan kedua belah pihak.
+(1) Apabila selama 3 (tiga) bulan berturut-turut {tempat} tidak dapat memenuhi kebutuhan dasar operasional usahanya, PIHAK PERTAMA berhak melakukan evaluasi terhadap kebutuhan dan jumlah staf.
+(2) PIHAK KEDUA bersedia dievaluasi dan menerima hasil evaluasi tersebut, termasuk diistirahatkan (dirumahkan) untuk sementara waktu sampai kondisi usaha kembali membaik.
+(3) PIHAK PERTAMA memberitahukan hasil evaluasi kepada PIHAK KEDUA secara langsung paling lambat 7 (tujuh) hari sebelum hasil evaluasi tersebut berlaku. Hak PIHAK KEDUA selama diistirahatkan diatur berdasarkan kesepakatan kedua belah pihak.
 
 Pasal 10 - Tanggung Jawab atas Barang dan Kas
-(1) PIHAK KEDUA wajib menjaga dan memakai peralatan, perlengkapan, bahan, dan barang milik {tempat} dengan baik dan hanya untuk keperluan usaha.
+(1) PIHAK KEDUA wajib menjaga dan menggunakan peralatan, perlengkapan, bahan, dan barang milik {tempat} dengan baik dan hanya untuk keperluan usaha.
 (2) Kerusakan atau kehilangan barang milik usaha yang terjadi karena kelalaian atau kesengajaan PIHAK KEDUA menjadi tanggung jawab PIHAK KEDUA dan wajib diganti sesuai nilai kerugian.
 (3) PIHAK KEDUA yang bertugas memegang kas wajib mencocokkan uang kas dengan catatan penjualan pada setiap akhir shift. Selisih kurang yang tidak dapat dijelaskan menjadi tanggung jawab PIHAK KEDUA yang bertugas pada shift tersebut dan wajib diganti.
-(4) Penggantian sebagaimana dimaksud pada ayat (2) dan (3) dibicarakan bersama dan dapat diperhitungkan dari upah PIHAK KEDUA sesuai ketentuan yang berlaku.
+(4) Penggantian sebagaimana dimaksud pada ayat (2) dan ayat (3) dibicarakan bersama dan dapat diperhitungkan dari upah PIHAK KEDUA.
 
 Pasal 11 - Pelanggaran dan Sanksi
 (1) Pelanggaran terhadap perjanjian ini atau Peraturan Kerja dikenai sanksi secara bertahap: teguran lisan, Surat Peringatan Pertama (SP1), Surat Peringatan Kedua (SP2), dan Surat Peringatan Ketiga (SP3). Setiap surat peringatan berlaku selama 6 (enam) bulan.
 (2) Apabila PIHAK KEDUA kembali melakukan pelanggaran selama SP3 masih berlaku, PIHAK PERTAMA berhak mengakhiri perjanjian ini.
-(3) Yang termasuk pelanggaran berat antara lain:
+(3) Yang termasuk pelanggaran berat, antara lain:
 a. mencuri, menggelapkan, atau menipu, termasuk memanipulasi absensi, catatan penjualan, atau uang kas;
 b. datang dalam keadaan mabuk, atau membawa, memakai, maupun mengedarkan minuman keras atau narkoba di tempat kerja;
 c. berkelahi, menganiaya, mengancam, menghina, atau melecehkan pelanggan, rekan kerja, maupun PIHAK PERTAMA;
@@ -92,7 +95,7 @@ d. dengan sengaja merusak atau menghilangkan barang milik usaha;
 e. membocorkan rahasia usaha atau melanggar Pasal 7 tentang Kekayaan Intelektual;
 f. tidak masuk kerja 5 (lima) hari berturut-turut tanpa keterangan yang sah;
 g. melakukan perbuatan lain yang diancam pidana.
-(4) Pelanggaran berat dapat langsung dikenai pengakhiran perjanjian tanpa melalui tahapan sanksi pada ayat (1), dan tidak menghapus kewajiban PIHAK KEDUA untuk mengganti kerugian.
+(4) Pelanggaran berat dapat langsung dikenai pengakhiran perjanjian tanpa melalui tahapan sanksi sebagaimana dimaksud pada ayat (1), dan tidak menghapus kewajiban PIHAK KEDUA untuk mengganti kerugian.
 
 Pasal 12 - Berakhirnya Perjanjian dan Pengunduran Diri
 (1) Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau karena pelanggaran sebagaimana diatur dalam Pasal 11.
@@ -101,20 +104,20 @@ Pasal 12 - Berakhirnya Perjanjian dan Pengunduran Diri
 
 Pasal 13 - Penyelesaian Perselisihan dan Penutup
 (1) Hal-hal yang belum diatur dalam perjanjian ini, serta setiap perselisihan yang timbul antara kedua belah pihak, diselesaikan secara musyawarah untuk mufakat.
-(2) PIHAK KEDUA menyatakan bahwa data diri di atas sesuai dengan KTP.
+(2) PIHAK KEDUA menyatakan bahwa data diri sebagaimana tercantum di atas adalah benar dan sesuai dengan KTP.
 (3) Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
 
 export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk melalui aplikasi dengan selfie di lokasi. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
-2. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan berulang akan mendapat teguran.
+2. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan yang berulang akan mendapat teguran.
 3. Tidak masuk kerja tanpa keterangan dicatat sebagai alpa dan dapat dikenai sanksi.
 4. Cuti paling banyak {jatah_libur} hari per bulan dan diajukan melalui aplikasi pada hari yang bersangkutan.
-5. Izin sakit hanya dapat diberikan langsung oleh pemilik.
-6. Menjaga kebersihan, kerapian, dan kenyamanan area kerja serta pelanggan.
+5. Izin sakit hanya dapat diberikan secara langsung oleh pemilik.
+6. Menjaga kebersihan, kerapian, dan kenyamanan area kerja dan area pelanggan.
 7. Bersikap sopan dan ramah kepada pelanggan dan rekan kerja.
 8. Tidak menggunakan HP untuk keperluan pribadi saat melayani pelanggan, kecuali keadaan darurat.
 9. Dilarang mengambil, memakai, atau membawa pulang barang dan bahan milik usaha tanpa izin.
-10. Menjaga kerahasiaan resep, harga pokok, dan data usaha. Menu, logo, konten, dan karya lain yang dibuat selama bekerja adalah milik {tempat} dan tidak boleh diklaim atau dipakai di luar usaha.
-11. Pelanggaran terhadap peraturan ini dapat dikenai teguran lisan, teguran tertulis, sampai pemutusan hubungan kerja.`;
+10. Menjaga kerahasiaan resep, harga pokok, dan data usaha. Menu, logo, konten, dan karya lain yang dibuat selama bekerja adalah milik {tempat} dan tidak boleh diklaim atau digunakan di luar usaha.
+11. Pelanggaran terhadap peraturan ini dikenai sanksi sesuai Pasal 11 Perjanjian Kerja, mulai dari teguran lisan, surat peringatan (SP1 sampai SP3), hingga pengakhiran perjanjian.`;
 
 const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const HARI_PANJANG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -170,6 +173,49 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
     }
     y -= o.jarak ?? 0;
   };
+  // Isi bertingkat: "(1)", "a.", "1." diberi indentasi gantung; "Label: isi" di blok data dibuat sejajar.
+  const SZ = 10.5, LH = SZ * 1.45, KOLOM_LABEL = 96;
+  const bungkusLebar = (teks: string, lebar: number) => {
+    const out: string[] = []; let cur = "";
+    for (const k of teks.trim().split(/\s+/).filter(Boolean)) {
+      const coba = cur ? cur + " " + k : k;
+      if (cur && reg.widthOfTextAtSize(coba, SZ) > lebar) { out.push(cur); cur = k; } else cur = coba;
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+  const gambarBaris = (x: number, teks: string) => { butuh(LH); if (teks) page.drawText(teks, { x, y: y - SZ, size: SZ, font: reg, color: hitam }); y -= LH; };
+  const tulisIsi = (teks: string) => {
+    for (const mentah of bersih(teks).split("\n")) {
+      const masuk = /^\s+/.test(mentah), baris = mentah.trim();
+      if (!baris) { y -= LH * 0.5; continue; }
+      const butir = /^(\(\d+\)|[a-z]\.|\d+\.)\s+(.*)$/.exec(baris);
+      const label = masuk ? /^([^:]{2,24}):\s*(.*)$/.exec(baris) : null;
+      if (butir) {
+        const dasar = /^[a-z]\./.test(butir[1]) ? M + 22 : M, gantung = 22;
+        const isi = butir[2], lbl = label;
+        const nomorSaja = /^\d+\.$/.test(butir[1]) && /^[^:]{2,24}:/.test(isi);
+        if (nomorSaja && lbl === null) {
+          // Butir bernomor yang langsung berisi "Label: isi" (blok data PIHAK).
+          const m = /^([^:]{2,24}):\s*(.*)$/.exec(isi)!;
+          butuh(LH); page.drawText(butir[1], { x: dasar, y: y - SZ, size: SZ, font: reg, color: hitam });
+          tulisLabel(m[1], m[2]); continue;
+        }
+        bungkusLebar(isi, LW - (dasar - M) - gantung).forEach((ln, i) => {
+          if (i === 0) { butuh(LH); page.drawText(butir[1], { x: dasar, y: y - SZ, size: SZ, font: reg, color: hitam }); }
+          gambarBaris(dasar + gantung, ln);
+        });
+      } else if (label) tulisLabel(label[1], label[2]);
+      else bungkusLebar(baris, LW - (masuk ? 22 : 0)).forEach((ln) => gambarBaris(M + (masuk ? 22 : 0), ln));
+    }
+  };
+  const tulisLabel = (lbl: string, isi: string) => {
+    const xL = M + 22, xI = xL + KOLOM_LABEL + 10;
+    bungkusLebar(isi || "-", W - M - xI).forEach((ln, i) => {
+      if (i === 0) { butuh(LH); page.drawText(lbl, { x: xL, y: y - SZ, size: SZ, font: reg, color: hitam }); page.drawText(":", { x: xL + KOLOM_LABEL, y: y - SZ, size: SZ, font: reg, color: hitam }); }
+      gambarBaris(xI, ln);
+    });
+  };
   // Kop: logo, nama usaha (huruf besar), alamat usaha.
   const yKop = y;
   if (d.logo) {
@@ -190,17 +236,23 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   // Isi kontrak: baris "Pasal ..." ditebalkan
   for (const par of bersih(d.kontrak).split(/\n{2,}/)) {
     const [pertama, ...sisa] = par.split("\n");
-    if (/^\s*Pasal\b/i.test(pertama)) { butuh(40); tulis(pertama.trim(), { f: bold, size: 11 }); if (sisa.length) tulis(sisa.join("\n")); }
-    else tulis(par);
+    const ps = /^\s*(Pasal\s+\d+)\s*[-:.]?\s*(.*)$/i.exec(pertama);
+    if (ps) {
+      butuh(60); y -= 4;
+      tulis(ps[1].replace(/^pasal/i, "Pasal"), { f: bold, size: 11, tengah: true });
+      if (ps[2]) tulis(ps[2], { f: bold, size: 11, tengah: true });
+      y -= 3;
+      if (sisa.length) tulisIsi(sisa.join("\n"));
+    } else tulisIsi(par);
     y -= 7;
   }
   // Peraturan kerja
   butuh(60); y -= 6;
   tulis("LAMPIRAN - PERATURAN KERJA " + d.tempat.toUpperCase(), { f: bold, size: 12, jarak: 4 });
-  tulis(d.peraturan, { jarak: 10 });
+  tulisIsi(d.peraturan); y -= 10;
   // Tanda tangan elektronik
   butuh(170);
-  tulis("Perjanjian ini ditandatangani secara elektronik melalui sistem " + d.tempat + ".", { jarak: 10 });
+  tulis("Demikian perjanjian ini dibuat dengan sebenar-benarnya dan disetujui oleh kedua belah pihak dalam keadaan sadar, tanpa paksaan dari pihak mana pun.", { jarak: 10 });
   const kolom = (LW - 30) / 2, yAtas = y;
   const kotak = (x: number, judul: string, t: TtdElektronik | null | undefined, namaDefault: string, peran: string) => {
     page.drawText(judul, { x, y: yAtas - 11, size: 10.5, font: bold, color: hitam });
