@@ -1,5 +1,5 @@
 // Kontrak kerja digital: teks bawaan, pengisian data pegawai, dan pembuatan PDF.
-import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
+import { PDFDocument, StandardFonts, degrees, rgb } from "npm:pdf-lib@1.17.1";
 
 export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan di bawah ini:
 
@@ -41,8 +41,10 @@ Pasal 3 - Kepatuhan pada Jam Kerja
 (3) PIHAK KEDUA wajib mematuhi jam kerja, yaitu datang tepat waktu sesuai shift, bekerja penuh selama jam kerja, dan tidak meninggalkan tempat kerja sebelum jam kerja selesai tanpa izin PIHAK PERTAMA.
 (4) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Setiap keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
 (5) Perubahan jadwal atau tukar shift hanya dapat dilakukan dengan persetujuan PIHAK PERTAMA.
-(6) Apabila diperlukan, misalnya saat ada acara atau pengunjung sedang ramai, PIHAK KEDUA bersedia bekerja melebihi jam kerja atas permintaan PIHAK PERTAMA.
-(7) Bonus atau kompensasi atas tambahan jam kerja sebagaimana dimaksud pada ayat (6) dihitung dan dibayarkan oleh PIHAK PERTAMA.
+(6) Shift pegawai yang sedang mengambil cuti wajib digantikan oleh pegawai lain yang tidak sedang mengambil cuti, sesuai pengaturan PIHAK PERTAMA. PIHAK KEDUA wajib bersedia menggantikan shift rekan kerja yang sedang cuti apabila diminta.
+(7) Apabila PIHAK KEDUA tidak masuk kerja melebihi jatah cuti sebagaimana diatur dalam Pasal 6 ayat (6), shift yang ditinggalkan digantikan oleh pegawai lain, dan upah PIHAK KEDUA untuk jam kerja tersebut dipindahkan kepada pegawai yang menggantikan sesuai dengan jumlah jam kerja yang digantikan.
+(8) Apabila diperlukan, misalnya saat ada acara atau pengunjung sedang ramai, PIHAK KEDUA bersedia bekerja melebihi jam kerja atas permintaan PIHAK PERTAMA.
+(9) Bonus atau kompensasi atas tambahan jam kerja sebagaimana dimaksud pada ayat (8) dihitung dan dibayarkan oleh PIHAK PERTAMA.
 
 Pasal 4 - Kepatuhan pada Aturan Batang Garing
 (1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang menjadi bagian tidak terpisahkan dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan oleh PIHAK PERTAMA di kemudian hari.
@@ -148,7 +150,17 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   const W = 595.28, H = 841.89, M = 56, LW = W - 2 * M;
   const hitam = rgb(0.06, 0.09, 0.16), abu = rgb(0.4, 0.45, 0.52), hijau = rgb(0.42, 0.06, 0.1);
   let page = pdf.addPage([W, H]), y = H - M;
-  const halBaru = () => { page = pdf.addPage([W, H]); y = H - M; };
+  // Watermark elegan: logo samar di tengah halaman dan nama usaha diagonal berwarna maroon tipis.
+  let logoWm: any = null;
+  if (d.logo) { try { logoWm = await pdf.embedPng(d.logo); } catch (_) { logoWm = null; } }
+  const watermark = (pg: any) => {
+    const nm = bersih(d.tempat.toUpperCase()), sz = 46;
+    const lw = bold.widthOfTextAtSize(nm, sz), rad = Math.PI / 4;
+    pg.drawText(nm, { x: W / 2 - (lw / 2) * Math.cos(rad), y: H / 2 - (lw / 2) * Math.sin(rad), size: sz, font: bold, color: rgb(0.42, 0.06, 0.1), opacity: 0.05, rotate: degrees(45) });
+    if (logoWm) { const t = 260, sc = t / logoWm.height; pg.drawImage(logoWm, { x: (W - logoWm.width * sc) / 2, y: (H - t) / 2, width: logoWm.width * sc, height: t, opacity: 0.06 }); }
+  };
+  watermark(page);
+  const halBaru = () => { page = pdf.addPage([W, H]); watermark(page); y = H - M; };
   const butuh = (h: number) => { if (y - h < M + 30) halBaru(); };
   const bungkus = (teks: string, f = reg, size = 10.5, lebar = LW) => {
     const out: string[] = [];
