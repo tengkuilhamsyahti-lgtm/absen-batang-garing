@@ -66,7 +66,8 @@ Pasal 6 - Hak PIHAK KEDUA
 (4) PIHAK KEDUA wajib memberitahukan setiap perubahan rekening kepada PIHAK PERTAMA paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Selama belum ada pemberitahuan, pembayaran tetap dilakukan ke rekening sebagaimana tercantum pada ayat (2).
 (5) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2), atau ke rekening terakhir yang diberitahukan oleh PIHAK KEDUA, dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
 (6) PIHAK KEDUA berhak atas libur (cuti) sebanyak {jatah_libur} hari setiap bulan, yang diajukan melalui aplikasi absensi. Apabila jatah cuti tersebut tidak diambil dalam bulan yang bersangkutan, PIHAK PERTAMA memberikan bonus kepada PIHAK KEDUA yang dihitung dan dibayarkan oleh PIHAK PERTAMA.
-(7) Hak lain di luar yang tercantum dalam pasal ini hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
+(7) Ketentuan hari kerja dan libur pada hari besar, seperti Hari Raya Idul Fitri (Lebaran) dan Hari Natal, ditetapkan berdasarkan kesepakatan antara PIHAK PERTAMA dan PIHAK KEDUA.
+(8) Hak lain di luar yang tercantum dalam pasal ini hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
 
 Pasal 7 - Kekayaan Intelektual
 (1) Segala bentuk kekayaan intelektual {tempat}, termasuk namun tidak terbatas pada nama dan merek usaha, logo, menu, resep, racikan dan cara penyajian, nama produk, desain, foto, video, konten media sosial, materi promosi, serta ide dan karya lain yang dibuat, dikembangkan, atau disempurnakan oleh PIHAK KEDUA selama masa kerja atau dengan memakai fasilitas usaha, sepenuhnya menjadi milik {tempat}.
