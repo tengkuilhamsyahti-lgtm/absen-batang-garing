@@ -18,7 +18,13 @@ export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan d
 Kedua belah pihak sepakat mengikatkan diri dalam perjanjian kerja dengan ketentuan sebagai berikut.
 
 Pasal 1 - Jabatan dan Tugas
-PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas yang diberikan PIHAK PERTAMA dengan penuh tanggung jawab.
+(1) PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas yang diberikan PIHAK PERTAMA dengan penuh tanggung jawab.
+(2) Selain tugas utama sesuai jabatannya, PIHAK KEDUA juga wajib melaksanakan tugas tambahan berikut:
+a. menjaga kebersihan dan kerapian {tempat}, termasuk area kerja, peralatan, meja pelanggan, dan lingkungan sekitarnya;
+b. menjaga ketertiban, keamanan, dan ketenteraman {tempat} agar pelanggan dan rekan kerja merasa nyaman;
+c. menghitung, mencatat, dan memeriksa stok bahan serta barang secara rutin sesuai jadwal yang ditetapkan PIHAK PERTAMA;
+d. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
+(3) Tugas tambahan sebagaimana dimaksud pada ayat (2) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak upah tambahan, kecuali disepakati lain oleh PIHAK PERTAMA.
 
 Pasal 2 - Jangka Waktu
 Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}, dan dapat diperpanjang atas kesepakatan kedua belah pihak.
