@@ -23,25 +23,44 @@ PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas y
 Pasal 2 - Jangka Waktu
 Perjanjian ini berlaku sejak {mulai} sampai {selesai}, dan dapat diperpanjang atas kesepakatan kedua belah pihak.
 
-Pasal 3 - Waktu Kerja dan Libur
-Waktu kerja mengikuti jadwal shift: Shift Siang {shift_siang} dan Shift Malam {shift_malam}. Kehadiran dicatat melalui aplikasi absensi {tempat}. PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
+Pasal 3 - Kepatuhan pada Jam Kerja
+(1) Waktu kerja mengikuti jadwal shift yang ditetapkan PIHAK PERTAMA: Shift Siang {shift_siang} dan Shift Malam {shift_malam}.
+(2) PIHAK KEDUA wajib mematuhi jam kerja, yaitu datang tepat waktu sesuai shift, bekerja penuh selama jam kerja, dan tidak meninggalkan tempat kerja sebelum jam kerja selesai tanpa izin PIHAK PERTAMA.
+(3) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
+(4) Perubahan jadwal atau tukar shift hanya dapat dilakukan dengan persetujuan PIHAK PERTAMA.
 
-Pasal 4 - Upah
-PIHAK KEDUA menerima upah sebesar {gaji}, dibayarkan melalui transfer ke rekening {bank} nomor {rekening}.
+Pasal 4 - Kepatuhan pada Aturan Batang Garing
+(1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang menjadi bagian tidak terpisahkan dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan PIHAK PERTAMA kemudian.
+(2) PIHAK KEDUA wajib menjaga nama baik usaha, serta menjaga kerahasiaan resep, harga pokok, data, dan informasi usaha, baik selama maupun setelah masa kerja.
+(3) Pelanggaran terhadap aturan dapat dikenai teguran lisan, teguran tertulis, sampai pemutusan hubungan kerja sesuai berat ringannya pelanggaran.
 
-Pasal 5 - Kewajiban
-PIHAK KEDUA wajib mematuhi Peraturan Kerja {tempat} yang menjadi bagian tidak terpisahkan dari perjanjian ini, menjaga nama baik usaha, serta menjaga kerahasiaan resep, data, dan informasi usaha.
+Pasal 5 - Bekerja Sepenuh Hati dan Profesional
+(1) PIHAK KEDUA wajib melaksanakan semua pekerjaan dengan sepenuh hati, sungguh-sungguh, jujur, dan bertanggung jawab.
+(2) PIHAK KEDUA wajib bersikap profesional dan tidak membawa masalah pribadi, masalah hati, masalah keluarga, maupun masalah lain dari luar ke tempat kerja, sehingga tidak mengganggu pekerjaan, pelayanan kepada pelanggan, dan hubungan dengan rekan kerja.
+(3) Apabila PIHAK KEDUA sedang menghadapi masalah yang mengganggu pekerjaan, PIHAK KEDUA dapat membicarakannya secara baik-baik dengan PIHAK PERTAMA.
 
-Pasal 6 - Izin Sakit
+Pasal 6 - Hak PIHAK KEDUA
+(1) PIHAK KEDUA berhak menerima hak sesuai dengan kesepakatan yang dibuat bersama PIHAK PERTAMA.
+(2) PIHAK KEDUA menerima upah sebesar {gaji}, dibayarkan melalui transfer ke rekening {bank} nomor {rekening}.
+(3) PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
+(4) Hak lain di luar yang tercantum di atas hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
+
+Pasal 7 - Kekayaan Intelektual
+(1) Segala bentuk kekayaan intelektual {tempat}, termasuk namun tidak terbatas pada nama dan merek usaha, logo, menu, resep, racikan dan cara penyajian, nama produk, desain, foto, video, konten media sosial, materi promosi, serta ide dan karya lain yang dibuat, dikembangkan, atau disempurnakan oleh PIHAK KEDUA selama masa kerja atau dengan memakai fasilitas usaha, adalah milik {tempat} sepenuhnya.
+(2) PIHAK PERTAMA berhak penuh untuk memakai, mengubah, mengembangkan, menjual, dan mendaftarkan seluruh kekayaan intelektual tersebut tanpa memerlukan izin dan tanpa kewajiban memberi imbalan tambahan kepada PIHAK KEDUA di luar hak yang telah disepakati.
+(3) PIHAK KEDUA tidak dapat mengklaim, mengakui sebagai miliknya, mendaftarkan atas namanya, menjual, atau memakai kekayaan intelektual tersebut untuk kepentingan pribadi maupun pihak lain, baik selama maupun setelah masa kerja berakhir, tanpa izin tertulis dari PIHAK PERTAMA.
+(4) Pelanggaran terhadap pasal ini merupakan pelanggaran berat, dan PIHAK PERTAMA berhak menuntut ganti rugi sesuai ketentuan hukum yang berlaku.
+
+Pasal 8 - Izin Sakit
 Izin tidak masuk karena sakit hanya dapat diberikan langsung oleh pemilik.
 
-Pasal 7 - Berakhirnya Perjanjian
-Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau apabila PIHAK KEDUA melakukan pelanggaran berat terhadap peraturan kerja. Pihak yang ingin mengakhiri perjanjian lebih awal wajib memberi tahu paling lambat 14 hari sebelumnya.
+Pasal 9 - Berakhirnya Perjanjian
+Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau apabila PIHAK KEDUA melakukan pelanggaran berat terhadap perjanjian atau peraturan kerja. Pihak yang ingin mengakhiri perjanjian lebih awal wajib memberi tahu paling lambat 14 hari sebelumnya.
 
-Pasal 8 - Penutup
+Pasal 10 - Penutup
 Hal-hal yang belum diatur dalam perjanjian ini diselesaikan secara musyawarah. PIHAK KEDUA menyatakan bahwa data diri di atas sesuai dengan KTP. Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
 
-export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk dan absen pulang melalui aplikasi dengan selfie di lokasi.
+export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk melalui aplikasi dengan selfie di lokasi. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
 2. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan berulang akan mendapat teguran.
 3. Tidak masuk kerja tanpa keterangan dicatat sebagai alpa dan dapat dikenai sanksi.
 4. Cuti paling banyak {jatah_libur} hari per bulan dan diajukan melalui aplikasi pada hari yang bersangkutan.
@@ -50,7 +69,7 @@ export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen
 7. Bersikap sopan dan ramah kepada pelanggan dan rekan kerja.
 8. Tidak menggunakan HP untuk keperluan pribadi saat melayani pelanggan, kecuali keadaan darurat.
 9. Dilarang mengambil, memakai, atau membawa pulang barang dan bahan milik usaha tanpa izin.
-10. Menjaga kerahasiaan resep, harga pokok, dan data usaha.
+10. Menjaga kerahasiaan resep, harga pokok, dan data usaha. Menu, logo, konten, dan karya lain yang dibuat selama bekerja adalah milik {tempat} dan tidak boleh diklaim atau dipakai di luar usaha.
 11. Pelanggaran terhadap peraturan ini dapat dikenai teguran lisan, teguran tertulis, sampai pemutusan hubungan kerja.`;
 
 const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
