@@ -152,7 +152,7 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   const W = 595.28, H = 841.89, M = 56, LW = W - 2 * M;
   const hitam = rgb(0.06, 0.09, 0.16), abu = rgb(0.4, 0.45, 0.52), hijau = rgb(0.42, 0.06, 0.1);
   let page = pdf.addPage([W, H]), y = H - M;
-  // Watermark modern ala Canva: logo samar di dalam cincin tipis, nama usaha horizontal dengan spasi huruf lebar,
+  // Watermark: logo samar di tengah pola garis ulir, nama usaha horizontal dengan spasi huruf lebar,
   // dan sub-judul kecil di antara dua garis halus. Semua berwarna maroon sangat tipis agar teks kontrak tetap jelas.
   let logoWm: any = null;
   if (d.logo) { try { logoWm = await pdf.embedPng(d.logo); } catch (_) { logoWm = null; } }
@@ -165,10 +165,30 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   const kataWm = bersih(d.tempat.toUpperCase()).trim().split(/\s+/).filter(Boolean);
   const judulWm = kataWm.length > 1 ? kataWm.slice(0, -1).join(" ") : kataWm.join(" ");
   const subWm = kataWm.length > 1 ? kataWm[kataWm.length - 1] : "";
+  // Garis ulir (guilloche) seperti pada sertifikat: beberapa lingkaran bergelombang yang saling menyilang,
+  // ditambah pita gelombang tipis di atas dan bawah halaman. Path dihitung sekali lalu dipakai di setiap halaman.
+  const ulirLingkar = (r0: number, amp: number, k: number, fase: number, n = 540) => {
+    let d = "";
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * Math.PI * 2, r = r0 + amp * Math.sin(k * t + fase);
+      d += `${i ? "L" : "M"}${(r * Math.cos(t)).toFixed(1)} ${(r * Math.sin(t)).toFixed(1)}`;
+    }
+    return d + "Z";
+  };
+  const ulirPita = (lebar: number, amp: number, periode: number, fase: number) => {
+    let d = "";
+    for (let x = 0; x <= lebar; x += 2) d += `${x ? "L" : "M"}${x.toFixed(1)} ${(amp * Math.sin((x / periode) * Math.PI * 2 + fase)).toFixed(1)}`;
+    return d;
+  };
+  const RINGS: string[] = [];
+  for (let i = 0; i < 6; i++) RINGS.push(ulirLingkar(126, 7, 24, (i * Math.PI) / 6));
+  for (let i = 0; i < 4; i++) RINGS.push(ulirLingkar(108, 4, 36, (i * Math.PI) / 4));
+  const PITA: string[] = [];
+  for (let i = 0; i < 4; i++) PITA.push(ulirPita(W - 2 * M, 3.2, 26, (i * Math.PI) / 4));
   const watermark = (pg: any) => {
     const cx = W / 2, cy = H / 2 + 40, r = 118;
-    pg.drawCircle({ x: cx, y: cy, size: r, borderColor: maroonWm, borderWidth: 0.8, borderOpacity: 0.09, opacity: 0 });
-    pg.drawCircle({ x: cx, y: cy, size: r - 7, borderColor: maroonWm, borderWidth: 0.4, borderOpacity: 0.07, opacity: 0 });
+    for (const d of RINGS) pg.drawSvgPath(d, { x: cx, y: cy, borderColor: maroonWm, borderWidth: 0.4, borderOpacity: 0.16 });
+    for (const yb of [H - 24, 46]) for (const d of PITA) pg.drawSvgPath(d, { x: M, y: yb, borderColor: maroonWm, borderWidth: 0.35, borderOpacity: 0.16 });
     if (logoWm) { const t = 150, sc = t / logoWm.height, lw = logoWm.width * sc; pg.drawImage(logoWm, { x: cx - lw / 2, y: cy - t / 2, width: lw, height: t, opacity: 0.07 }); }
     const yJudul = cy - r - 42;
     tulisSpasi(pg, judulWm, reg, 24, 9, yJudul, 0.09);
