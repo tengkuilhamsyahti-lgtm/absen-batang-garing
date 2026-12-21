@@ -1157,7 +1157,9 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         if (!/^SG-[0-9A-F]{8}$/.test(nomor)) gagal("Nomor slip tidak valid.");
         const peg: any[] = (await q(db.from("pegawai").select("id,nama,id_staf,email").eq("pending", false))) ?? [];
         const kecil = (x: string) => String(x || "").trim().toLowerCase();
-        const p = (idStaf && peg.find((x: any) => kecil(x.id_staf) === kecil(idStaf))) || (email && peg.find((x: any) => kecil(x.email) === email))
+        // ID Staf dicocokkan dari angkanya: BGC-001 di aplikasi Penggajian = BGC-0001 di Absen.
+        const noId = (x: string) => { const m = /^bgc-?0*(\d+)$/.exec(kecil(x)); return m ? +m[1] : null; };
+        const p = (noId(idStaf) !== null && peg.find((x: any) => noId(x.id_staf) === noId(idStaf))) || (email && peg.find((x: any) => kecil(x.email) === email))
           || peg.find((x: any) => kecil(x.nama) === kecil(nama)) || null;
         const lama: any = p
           ? await q(db.from("surat").select("*").eq("jenis", "gaji").eq("periode", periode).eq("pegawai_id", p.id).maybeSingle())
