@@ -1,5 +1,5 @@
 // Kontrak kerja digital: teks bawaan, pengisian data pegawai, dan pembuatan PDF.
-import { PDFDocument, StandardFonts, degrees, rgb } from "npm:pdf-lib@1.17.1";
+import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 
 export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan di bawah ini:
 
@@ -150,14 +150,33 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
   const W = 595.28, H = 841.89, M = 56, LW = W - 2 * M;
   const hitam = rgb(0.06, 0.09, 0.16), abu = rgb(0.4, 0.45, 0.52), hijau = rgb(0.42, 0.06, 0.1);
   let page = pdf.addPage([W, H]), y = H - M;
-  // Watermark elegan: logo samar di tengah halaman dan nama usaha diagonal berwarna maroon tipis.
+  // Watermark modern ala Canva: logo samar di dalam cincin tipis, nama usaha horizontal dengan spasi huruf lebar,
+  // dan sub-judul kecil di antara dua garis halus. Semua berwarna maroon sangat tipis agar teks kontrak tetap jelas.
   let logoWm: any = null;
   if (d.logo) { try { logoWm = await pdf.embedPng(d.logo); } catch (_) { logoWm = null; } }
+  const maroonWm = rgb(0.42, 0.06, 0.1);
+  const lebarSpasi = (t: string, f: any, sz: number, tr: number) => f.widthOfTextAtSize(t, sz) + tr * Math.max(0, [...t].length - 1);
+  const tulisSpasi = (pg: any, t: string, f: any, sz: number, tr: number, yy: number, op: number) => {
+    let x = (W - lebarSpasi(t, f, sz, tr)) / 2;
+    for (const ch of [...t]) { pg.drawText(ch, { x, y: yy, size: sz, font: f, color: maroonWm, opacity: op }); x += f.widthOfTextAtSize(ch, sz) + tr; }
+  };
+  const kataWm = bersih(d.tempat.toUpperCase()).trim().split(/\s+/).filter(Boolean);
+  const judulWm = kataWm.length > 1 ? kataWm.slice(0, -1).join(" ") : kataWm.join(" ");
+  const subWm = kataWm.length > 1 ? kataWm[kataWm.length - 1] : "";
   const watermark = (pg: any) => {
-    const nm = bersih(d.tempat.toUpperCase()), sz = 46;
-    const lw = bold.widthOfTextAtSize(nm, sz), rad = Math.PI / 4;
-    pg.drawText(nm, { x: W / 2 - (lw / 2) * Math.cos(rad), y: H / 2 - (lw / 2) * Math.sin(rad), size: sz, font: bold, color: rgb(0.42, 0.06, 0.1), opacity: 0.05, rotate: degrees(45) });
-    if (logoWm) { const t = 260, sc = t / logoWm.height; pg.drawImage(logoWm, { x: (W - logoWm.width * sc) / 2, y: (H - t) / 2, width: logoWm.width * sc, height: t, opacity: 0.06 }); }
+    const cx = W / 2, cy = H / 2 + 40, r = 118;
+    pg.drawCircle({ x: cx, y: cy, size: r, borderColor: maroonWm, borderWidth: 0.8, borderOpacity: 0.09, opacity: 0 });
+    pg.drawCircle({ x: cx, y: cy, size: r - 7, borderColor: maroonWm, borderWidth: 0.4, borderOpacity: 0.07, opacity: 0 });
+    if (logoWm) { const t = 150, sc = t / logoWm.height, lw = logoWm.width * sc; pg.drawImage(logoWm, { x: cx - lw / 2, y: cy - t / 2, width: lw, height: t, opacity: 0.07 }); }
+    const yJudul = cy - r - 42;
+    tulisSpasi(pg, judulWm, reg, 24, 9, yJudul, 0.09);
+    if (subWm) {
+      const ySub = yJudul - 26, lsub = lebarSpasi(subWm, reg, 10, 6), gap = 12, garis = 46;
+      tulisSpasi(pg, subWm, reg, 10, 6, ySub, 0.1);
+      const yl = ySub + 3.5;
+      pg.drawLine({ start: { x: cx - lsub / 2 - gap - garis, y: yl }, end: { x: cx - lsub / 2 - gap, y: yl }, thickness: 0.6, color: maroonWm, opacity: 0.1 });
+      pg.drawLine({ start: { x: cx + lsub / 2 + gap, y: yl }, end: { x: cx + lsub / 2 + gap + garis, y: yl }, thickness: 0.6, color: maroonWm, opacity: 0.1 });
+    }
   };
   watermark(page);
   const halBaru = () => { page = pdf.addPage([W, H]); watermark(page); y = H - M; };
