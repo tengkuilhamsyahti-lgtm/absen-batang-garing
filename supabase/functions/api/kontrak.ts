@@ -97,8 +97,7 @@ g. melakukan perbuatan lain yang diancam pidana.
 Pasal 12 - Berakhirnya Perjanjian dan Pengunduran Diri
 (1) Perjanjian berakhir apabila jangka waktu habis, atas kesepakatan kedua belah pihak, atau karena pelanggaran sebagaimana diatur dalam Pasal 11.
 (2) PIHAK KEDUA yang ingin mengundurkan diri wajib memberitahukan secara tertulis kepada PIHAK PERTAMA paling lambat 14 (empat belas) hari sebelum hari terakhir bekerja, dan tetap bekerja seperti biasa sampai hari terakhir tersebut. PIHAK PERTAMA yang ingin mengakhiri perjanjian lebih awal di luar pelanggaran berat juga wajib memberitahukan paling lambat 14 (empat belas) hari sebelumnya.
-(3) Sebelum hari terakhir bekerja, PIHAK KEDUA wajib menyerahkan kembali seluruh barang milik usaha yang dipegangnya, seperti kunci, peralatan, perlengkapan kerja, serta akun dan kata sandi media sosial atau aplikasi usaha, dan menyelesaikan serah terima pekerjaan.
-(4) Sisa upah PIHAK KEDUA dan kewajiban yang belum selesai, termasuk penggantian sebagaimana diatur dalam Pasal 10, diselesaikan paling lambat pada tanggal pembayaran upah berikutnya.
+(3) Sisa upah PIHAK KEDUA dan kewajiban yang belum selesai, termasuk penggantian sebagaimana diatur dalam Pasal 10, diselesaikan paling lambat pada tanggal pembayaran upah berikutnya.
 
 Pasal 13 - Penyelesaian Perselisihan dan Penutup
 (1) Hal-hal yang belum diatur dalam perjanjian ini, serta setiap perselisihan yang timbul antara kedua belah pihak, diselesaikan secara musyawarah untuk mufakat.
