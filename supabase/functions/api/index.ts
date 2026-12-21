@@ -3,6 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 import { KONTRAK_DEFAULT, PERATURAN_DEFAULT, buatPdfKontrak, hariTglPanjang, isiTemplate, tglPanjang } from "./kontrak.ts";
+import { KATEGORI_MASUK, KATEGORI_SURAT, buatPdfSurat, formatNomor, urutDariNomor } from "./surat.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -316,6 +317,51 @@ async function pdfKontrakDariBaris(k: any) {
   if (!data) gagal("File PDF kontrak tidak ditemukan.");
   return new Uint8Array(await data!.arrayBuffer());
 }
+
+// ---------- arsip surat ----------
+// File arsip (PDF atau foto JPEG) dari data URL / base64, disimpan di bucket privat "dokumen".
+async function simpanFileArsip(dataUrl: unknown, folder: string) {
+  const m = /^(?:data:(application\/pdf|image\/jpeg);base64,)?([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl ?? ""));
+  if (!m) gagal("File belum dipilih atau formatnya tidak didukung (hanya PDF atau foto JPG).");
+  const bin = Uint8Array.from(atob(m![2].replace(/\s+/g, "")), (ch) => ch.charCodeAt(0));
+  if (bin.length > 5 * 1024 * 1024) gagal("Ukuran file maksimal 5 MB.");
+  const pdf = bin[0] === 0x25 && bin[1] === 0x50 && bin[2] === 0x44 && bin[3] === 0x46, jpg = bin[0] === 0xff && bin[1] === 0xd8;
+  if (!pdf && !jpg) gagal("File harus PDF atau foto JPG.");
+  const tipe = pdf ? "application/pdf" : "image/jpeg";
+  const path = `${folder}/${sekarang().tgl.slice(0, 4)}/${acak(8)}.${pdf ? "pdf" : "jpg"}`;
+  const up = await db.storage.from("dokumen").upload(path, bin, { contentType: tipe });
+  if (up.error) gagal("File gagal disimpan. Coba lagi.");
+  return { path, tipe, ukuran: bin.length };
+}
+const hapusFileArsip = async (path?: string | null) => { if (path) await db.storage.from("dokumen").remove([path]); };
+const cekTanggal = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : "");
+// Nomor surat keluar berikutnya: urutan berlanjut sepanjang tahun untuk semua kategori.
+async function nomorBerikut(kategori: string, tgl: string, s: Record<string, string>) {
+  const th = tgl.slice(0, 4);
+  const rows: any[] = (await q(db.from("surat").select("nomor").eq("jenis", "keluar").gte("tanggal", th + "-01-01").lte("tanggal", th + "-12-31"))) ?? [];
+  const urut = rows.reduce((mx: number, r: any) => Math.max(mx, urutDariNomor(r.nomor)), 0) + 1;
+  return formatNomor(urut, kategori, teks(s.surat_kode, 10) || "BGC", tgl);
+}
+// Simpan baris surat keluar dengan nomor otomatis; ulangi bila nomor bentrok (dua admin menyimpan bersamaan).
+async function simpanSuratKeluar(baris: Record<string, unknown>, kategori: string, tgl: string, s: Record<string, string>, nomorManual = "") {
+  for (let i = 0; i < 5; i++) {
+    const nomor = nomorManual || await nomorBerikut(kategori, tgl, s);
+    const { data, error } = await db.from("surat").insert({ ...baris, nomor }).select().single();
+    if (!error) return data;
+    if (error.code !== "23505") { console.error(error); gagal("Surat gagal disimpan: " + (error.message || "")); }
+    if (nomorManual) gagal(`Nomor surat ${nomorManual} sudah dipakai surat lain.`);
+  }
+  gagal("Nomor surat bentrok. Coba simpan lagi.");
+}
+const namaFileAman = (s: string) => String(s || "surat").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "surat";
+function dataSuratPdf(s: Record<string, string>, v: { tanggal: string; nomor: string; lampiran: string; perihal: string; tujuan: string; isi: string }) {
+  return {
+    tempat: namaUsaha(s), alamatUsaha: alamatUsaha(s), kota: teks(s.surat_kota, 60), tanggal: tglPanjang(v.tanggal), nomor: v.nomor,
+    lampiran: v.lampiran, perihal: v.perihal, tujuan: v.tujuan, isi: v.isi,
+    penanda: teks(s.kontrak_pemilik, 80) || "Pemilik " + namaUsaha(s), jabatan: teks(s.surat_penanda_jabatan, 60) || "Pemilik",
+  };
+}
+const keDataUrl = (bin: Uint8Array) => { let x = ""; for (let i = 0; i < bin.length; i += 0x8000) x += String.fromCharCode(...bin.subarray(i, i + 0x8000)); return "data:application/pdf;base64," + btoa(x); };
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const tambahHari = (tgl: string, n: number) => { const d = new Date(tgl + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -979,6 +1025,161 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         if (k?.file_pdf) await db.storage.from("dokumen").remove([k.file_pdf]);
         await q(db.from("kontrak").delete().eq("id", +b.id));
         return { pesan: "Kontrak dibatalkan. Staf bisa daftar ulang dan menyetujui kontrak lagi." };
+      }
+    }
+    gagal("Aksi tidak dikenal.");
+  },
+  async admin_surat(b) {
+    const adminId = await bacaSesi(b.token, "admin");
+    const s = await pengaturan();
+    const admin = async () => (await q(db.from("admin_akun").select("username").eq("id", adminId).maybeSingle()))?.username ?? "admin";
+    const isian = () => {
+      const kategori = String(b.kategori ?? "");
+      const tanggal = cekTanggal(b.tanggal) || sekarang().tgl;
+      const v = { kategori, tanggal, tujuan: teks(b.tujuan, 200), perihal: teks(b.perihal, 200), lampiran: teks(b.lampiran, 80), isi: String(b.isi ?? "").replace(/\r/g, "").trim().slice(0, 15000), pegawai_id: +b.pegawai_id || null };
+      return v;
+    };
+    switch (b.aksi) {
+      case "daftar": {
+        const th = Math.min(2100, Math.max(2000, +b.tahun || +sekarang().tgl.slice(0, 4)));
+        const [surat, kontrak, pegawai] = await Promise.all([
+          q(db.from("surat").select("id,jenis,kategori,nomor,tanggal,perihal,tujuan,lampiran,pegawai_id,periode,file_path,file_nama,file_tipe,file_ukuran,data,sumber,dibuat_oleh,created_at,diubah_at")
+            .gte("tanggal", th + "-01-01").lte("tanggal", th + "-12-31").order("tanggal", { ascending: false }).order("id", { ascending: false })),
+          q(db.from("kontrak").select("id,pegawai_id,periode,disetujui_at,email,email_status,owner_setuju_at,owner_oleh,data->>nama,data->>id_staf,data->>judul").order("disetujui_at", { ascending: false })),
+          q(db.from("pegawai").select("id,nama,id_staf,email,jabatan,aktif,pending").eq("pending", false).order("nama")),
+        ]);
+        return {
+          tahun: th, hari_ini: sekarang().tgl, surat, kontrak, pegawai, kategori: Object.keys(KATEGORI_SURAT), kategori_masuk: KATEGORI_MASUK, email_siap: !!pengirim(),
+          atur: { kode: s.surat_kode || "BGC", kota: s.surat_kota || "", jabatan: s.surat_penanda_jabatan || "Pemilik", penanda: s.kontrak_pemilik || "", usaha: namaUsaha(s), alamat: alamatUsaha(s) },
+        };
+      }
+      case "nomor": {
+        const v = isian();
+        if (!(v.kategori in KATEGORI_SURAT)) gagal("Pilih jenis surat.");
+        return { nomor: await nomorBerikut(v.kategori, v.tanggal, s) };
+      }
+      case "pratinjau":
+      case "buat": {
+        const v = isian();
+        if (!(v.kategori in KATEGORI_SURAT)) gagal("Pilih jenis surat.");
+        if (v.tujuan.length < 2) gagal("Isi tujuan surat (Kepada Yth.).");
+        if (v.perihal.length < 3) gagal("Isi perihal surat.");
+        if (v.isi.length < 10) gagal("Isi surat masih kosong.");
+        if (b.aksi === "pratinjau") {
+          const nomor = await nomorBerikut(v.kategori, v.tanggal, s);
+          const pdf = await buatPdfSurat({ ...dataSuratPdf(s, { ...v, nomor }), logo: await logoPng(), contoh: true });
+          return { pdf: keDataUrl(pdf), nama: `CONTOH-${namaFileAman(v.perihal)}.pdf` };
+        }
+        const oleh = await admin();
+        const baris = await simpanSuratKeluar({ jenis: "keluar", kategori: v.kategori, tanggal: v.tanggal, tujuan: v.tujuan, perihal: v.perihal, lampiran: v.lampiran, isi: v.isi, pegawai_id: v.pegawai_id, sumber: "admin", dibuat_oleh: oleh }, v.kategori, v.tanggal, s);
+        try {
+          const waktu = new Date().toISOString(), w = wib(waktu);
+          const kode = (await sha256(`surat|${baris.id}|${baris.nomor}|${v.tanggal}|${v.perihal}|${v.isi}|${waktu}`)).slice(0, 16).toUpperCase();
+          const pdf = await buatPdfSurat({ ...dataSuratPdf(s, { ...v, nomor: baris.nomor }), logo: await logoPng(), tte: { waktu: `${tglPanjang(w.tgl)} ${w.jam} WIB`, kode } });
+          const path = `surat/keluar/${v.tanggal.slice(0, 4)}/${baris.id}_${acak(6)}.pdf`;
+          const up = await db.storage.from("dokumen").upload(path, pdf, { contentType: "application/pdf" });
+          if (up.error) gagal("PDF surat gagal disimpan. Coba lagi.");
+          await q(db.from("surat").update({ file_path: path, file_nama: `${namaFileAman(baris.nomor)}-${namaFileAman(v.perihal)}.pdf`, file_tipe: "application/pdf", file_ukuran: pdf.length, data: { tte_waktu: waktu, tte_kode: kode, tte_oleh: oleh } }).eq("id", baris.id));
+        } catch (e) { await db.from("surat").delete().eq("id", baris.id); throw e; }
+        return { id: baris.id, nomor: baris.nomor, pesan: `Surat ${baris.nomor} dibuat dan diarsipkan.` };
+      }
+      case "unggah": {
+        const v = isian();
+        const jenis = b.jenis === "masuk" ? "masuk" : "keluar";
+        if (jenis === "keluar" && !(v.kategori in KATEGORI_SURAT)) gagal("Pilih jenis surat.");
+        if (jenis === "masuk" && !KATEGORI_MASUK.includes(v.kategori)) gagal("Pilih jenis surat masuk.");
+        if (v.tujuan.length < 2) gagal(jenis === "masuk" ? "Isi pengirim surat." : "Isi tujuan surat.");
+        if (v.perihal.length < 3) gagal("Isi perihal surat.");
+        const nomorManual = teks(b.nomor, 80);
+        const f = await simpanFileArsip(b.file, `surat/${jenis}`);
+        const oleh = await admin();
+        const baris = { jenis, kategori: v.kategori, tanggal: v.tanggal, tujuan: v.tujuan, perihal: v.perihal, lampiran: v.lampiran, isi: v.isi || null, pegawai_id: v.pegawai_id, sumber: "admin", dibuat_oleh: oleh,
+          file_path: f.path, file_tipe: f.tipe, file_ukuran: f.ukuran, file_nama: teks(b.file_nama, 120) || `${namaFileAman(v.perihal)}.${f.tipe === "application/pdf" ? "pdf" : "jpg"}` };
+        try {
+          const r: any = jenis === "keluar" ? await simpanSuratKeluar(baris, v.kategori, v.tanggal, s, nomorManual)
+            : await q(db.from("surat").insert({ ...baris, nomor: nomorManual || "-" }).select().single());
+          return { id: r.id, nomor: r.nomor, pesan: jenis === "keluar" ? `Surat keluar ${r.nomor} diarsipkan.` : "Surat masuk diarsipkan." };
+        } catch (e) { await hapusFileArsip(f.path); throw e; }
+      }
+      case "lihat": {
+        const r: any = await q(db.from("surat").select("file_path,file_nama").eq("id", +b.id).maybeSingle());
+        if (!r?.file_path) gagal("File arsip tidak ditemukan.");
+        const { data } = await db.storage.from("dokumen").createSignedUrl(r.file_path, 300, b.unduh ? { download: r.file_nama || true } : undefined);
+        if (!data?.signedUrl) gagal("File arsip tidak ditemukan.");
+        return { url: data!.signedUrl };
+      }
+      case "kirim": {
+        const r: any = await q(db.from("surat").select("*").eq("id", +b.id).maybeSingle());
+        if (!r?.file_path) gagal("File arsip tidak ditemukan.");
+        const email = cekEmail(b.email);
+        if (!email) gagal("Isi email tujuan yang benar.");
+        const kp = pengirim();
+        if (!kp) gagal("Email pengirim belum disiapkan (sandi aplikasi Gmail belum diisi).");
+        const { data } = await db.storage.from("dokumen").download(r.file_path);
+        if (!data) gagal("File arsip tidak ditemukan.");
+        const tempat = namaUsaha(s);
+        try {
+          await kp!.t.sendMail({
+            from: `"${tempat.replace(/"/g, "")}" <${kp!.user}>`, to: email, bcc: kp!.user,
+            subject: `${r.perihal}${r.nomor && r.nomor !== "-" ? " · No. " + r.nomor : ""} · ${tempat}`,
+            text: `Yth. ${r.tujuan},\n\nBersama email ini kami kirimkan ${r.kategori || "surat"} perihal "${r.perihal}"${r.nomor && r.nomor !== "-" ? " nomor " + r.nomor : ""}. Dokumen terlampir.\n\nHormat kami,\n${tempat}`,
+            html: `<p>Yth. <b>${esc(r.tujuan)}</b>,</p><p>Bersama email ini kami kirimkan ${esc(r.kategori || "surat")} perihal <b>${esc(r.perihal)}</b>${r.nomor && r.nomor !== "-" ? " nomor " + esc(r.nomor) : ""}. Dokumen terlampir.</p><p>Hormat kami,<br>${esc(tempat)}</p>`,
+            attachments: [{ filename: r.file_nama || "surat.pdf", content: new Uint8Array(await data!.arrayBuffer()), contentType: r.file_tipe || "application/pdf" }],
+          });
+        } catch (e) { gagal("Email gagal dikirim: " + String((e as Error)?.message || e).slice(0, 200)); }
+        const riwayat = Array.isArray(r.data?.kirim) ? r.data.kirim : [];
+        await q(db.from("surat").update({ data: { ...(r.data || {}), kirim: [...riwayat, { email, waktu: new Date().toISOString() }].slice(-20) } }).eq("id", r.id));
+        return { pesan: `Surat dikirim ke ${email}.` };
+      }
+      case "hapus": {
+        const r: any = await q(db.from("surat").select("file_path").eq("id", +b.id).maybeSingle());
+        if (!r) gagal("Surat tidak ditemukan.");
+        await hapusFileArsip(r.file_path);
+        await q(db.from("surat").delete().eq("id", +b.id));
+        return { pesan: "Surat dihapus dari arsip." };
+      }
+      case "atur": {
+        await q(db.from("pengaturan").upsert([
+          { kunci: "surat_kode", nilai: teks(b.kode, 10).toUpperCase().replace(/[^A-Z0-9.-]/g, "") || "BGC" },
+          { kunci: "surat_kota", nilai: teks(b.kota, 60) },
+          { kunci: "surat_penanda_jabatan", nilai: teks(b.jabatan, 60) || "Pemilik" },
+        ]));
+        return { pesan: "Pengaturan surat disimpan." };
+      }
+      // Slip gaji dari aplikasi Penggajian (login dengan akun admin absen yang sama).
+      // Satu slip per staf per bulan: slip yang dibuat ulang menggantikan arsip lama (revisi).
+      case "slip_gaji": {
+        const bln = +b.bulan, th = +b.tahun;
+        if (!(bln >= 1 && bln <= 12 && th >= 2000 && th <= 2100)) gagal("Periode slip tidak valid.");
+        const periode = `${th}-${String(bln).padStart(2, "0")}`;
+        const nama = teks(b.nama, 80), idStaf = teks(b.id_staf, 30), email = cekEmail(b.email), nomor = teks(b.nomor, 40);
+        if (!nama) gagal("Nama staf di slip kosong.");
+        if (!/^SG-[0-9A-F]{8}$/.test(nomor)) gagal("Nomor slip tidak valid.");
+        const peg: any[] = (await q(db.from("pegawai").select("id,nama,id_staf,email").eq("pending", false))) ?? [];
+        const kecil = (x: string) => String(x || "").trim().toLowerCase();
+        // ID Staf dicocokkan dari angkanya: BGC-001 di aplikasi Penggajian = BGC-0001 di Absen.
+        const noId = (x: string) => { const m = /^bgc-?0*(\d+)$/.exec(kecil(x)); return m ? +m[1] : null; };
+        const p = (noId(idStaf) !== null && peg.find((x: any) => noId(x.id_staf) === noId(idStaf))) || (email && peg.find((x: any) => kecil(x.email) === email))
+          || peg.find((x: any) => kecil(x.nama) === kecil(nama)) || null;
+        const lama: any = p
+          ? await q(db.from("surat").select("*").eq("jenis", "gaji").eq("periode", periode).eq("pegawai_id", p.id).maybeSingle())
+          : await q(db.from("surat").select("*").eq("jenis", "gaji").eq("periode", periode).is("pegawai_id", null).ilike("tujuan", nama).maybeSingle());
+        if (lama && lama.nomor === nomor && lama.file_path) return { pesan: "Slip ini sudah ada di arsip.", sama: true };
+        const f = await simpanFileArsip(b.pdf, "gaji");
+        if (f.tipe !== "application/pdf") { await hapusFileArsip(f.path); gagal("Slip harus berupa PDF."); }
+        const tglSlip = `${periode}-${String(new Date(Date.UTC(th, bln, 0)).getUTCDate()).padStart(2, "0")}`;
+        const baris = {
+          jenis: "gaji", kategori: "Slip Gaji", nomor, tanggal: tglSlip, periode, perihal: `Slip Gaji ${teks(b.periode_label, 40) || periode}`, tujuan: p?.nama || nama, pegawai_id: p?.id ?? null,
+          file_path: f.path, file_tipe: f.tipe, file_ukuran: f.ukuran, file_nama: teks(b.file_nama, 120) || `Slip-Gaji-${periode}-${namaFileAman(nama)}.pdf`, sumber: "penggajian", dibuat_oleh: await admin(),
+          data: { gaji_bersih: num(b.gaji_bersih), penghasilan: num(b.penghasilan), potongan: num(b.potongan), id_staf: p?.id_staf || idStaf || null, email: email || p?.email || null, revisi: lama ? ((lama.data?.revisi ?? 0) + 1) : 0, nomor_lama: lama ? [...(lama.data?.nomor_lama ?? []), lama.nomor].slice(-10) : [] },
+        };
+        if (lama) {
+          await q(db.from("surat").update({ ...baris, diubah_at: new Date().toISOString() }).eq("id", lama.id));
+          await hapusFileArsip(lama.file_path);
+          return { pesan: `Slip gaji ${baris.tujuan} ${periode} diperbarui di arsip (revisi ${baris.data.revisi}).`, pegawai: p?.nama ?? null };
+        }
+        try { await q(db.from("surat").insert(baris)); } catch (e) { await hapusFileArsip(f.path); throw e; }
+        return { pesan: `Slip gaji ${baris.tujuan} ${periode} masuk ke arsip Batang Garing.`, pegawai: p?.nama ?? null };
       }
     }
     gagal("Aksi tidak dikenal.");
