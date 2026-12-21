@@ -9,14 +9,14 @@
 <link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body class="mode-auth">
 <div id="root"><div class="loading">Memuat…</div></div>
 <dialog id="lightbox"><form method="dialog"><img id="lbImg" alt=""><p id="lbJudul"></p><button class="btn">Tutup</button></form></dialog>
 <dialog id="dlgEdit"></dialog>
 <script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<script src="common.js?v=9"></script>
 <script>
 const { api, simpan, e, tglIndo, tglObj, jamPendek, terlambat, pulangCepat, durasi, fmtDurasi, ikon, logo, toast, BULAN, HARI } = BG;
 const root = document.getElementById('root');
@@ -86,7 +86,7 @@ function tampilLogin(pesan) {
 }
 
 // ================= KERANGKA ADMIN =================
-const MENU = [['hari', 'home', 'Hari Ini'], ['rekap', 'rekap', 'Rekap Bulanan'], ['pegawai', 'users', 'Pegawai'], ['pengaturan', 'set', 'Pengaturan'], ['password', 'key', 'Password'], ['keluar', 'out', 'Keluar']];
+const MENU = [['hari', 'home', 'Hari Ini'], ['rekap', 'rekap', 'Rekap Bulanan'], ['pegawai', 'users', 'Pegawai'], ['surat', 'surat', 'Arsip Surat'], ['pengaturan', 'set', 'Pengaturan'], ['password', 'key', 'Password'], ['keluar', 'out', 'Keluar']];
 function shell(hal, isi) {
   setMode('admin');
   root.innerHTML = `<aside class="sidebar">
@@ -823,6 +823,271 @@ function halPassword() {
   };
 }
 
+// ================= ARSIP SURAT =================
+// Semua surat Batang Garing Coffee: surat keluar (dibuat di sini atau diunggah), surat masuk,
+// slip gaji dari aplikasi Penggajian, dan perjanjian kerja dari daftar ulang staf.
+const TAB_SURAT = [['semua', 'Semua'], ['keluar', 'Surat Keluar'], ['masuk', 'Surat Masuk'], ['gaji', 'Slip Gaji'], ['kontrak', 'Perjanjian Kerja']];
+const LABEL_JENIS = { keluar: 'Surat Keluar', masuk: 'Surat Masuk', gaji: 'Slip Gaji', kontrak: 'Perjanjian Kerja' };
+const rupiah = n => n == null ? '' : 'Rp' + Math.round(n).toLocaleString('id-ID');
+const ukuranFile = n => !n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+const tglPendekS = t => { const d = tglObj(String(t).slice(0, 10)); return d.getUTCDate() + ' ' + BULAN[d.getUTCMonth() + 1].slice(0, 3) + ' ' + d.getUTCFullYear(); };
+const TEMPLATE_SURAT = {
+  'Surat Peringatan': 'Dengan hormat,\n\nBerdasarkan catatan kami, Saudara/i {nama} telah melakukan pelanggaran berupa: (tuliskan pelanggaran, tanggal, dan dasar peraturan yang dilanggar).\n\nSehubungan dengan hal tersebut, dengan surat ini kami memberikan Surat Peringatan Pertama (SP1) yang berlaku selama 6 (enam) bulan sejak tanggal surat ini. Apabila pelanggaran terulang, akan diberikan sanksi lebih lanjut sesuai Perjanjian Kerja dan Peraturan Kerja yang berlaku.\n\nKami berharap Saudara/i dapat memperbaiki sikap dan kedisiplinan kerja.\n\nDemikian surat peringatan ini disampaikan untuk diperhatikan.',
+  'Surat Keterangan Kerja': 'Yang bertanda tangan di bawah ini menerangkan bahwa:\n\nNama: {nama}\nID Staf: {id_staf}\nJabatan: {jabatan}\n\nadalah benar staf {usaha} yang bekerja sejak (tanggal mulai) sampai dengan (tanggal / sekarang). Selama bekerja, yang bersangkutan menunjukkan dedikasi dan tanggung jawab yang baik.\n\nDemikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya.',
+  'Surat Tugas': 'Dengan hormat,\n\nYang bertanda tangan di bawah ini memberikan tugas kepada:\n\nNama: {nama}\nID Staf: {id_staf}\nJabatan: {jabatan}\n\nuntuk (uraian tugas) pada (hari, tanggal) bertempat di (lokasi).\n\nDemikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
+  'Surat Pemberitahuan / Edaran': 'Dengan hormat,\n\nBersama surat ini kami memberitahukan bahwa (isi pemberitahuan).\n\nDemikian pemberitahuan ini kami sampaikan. Atas perhatian dan kerja samanya kami ucapkan terima kasih.',
+  'Surat Undangan': 'Dengan hormat,\n\nKami mengundang Bapak/Ibu/Saudara/i untuk hadir pada:\n\nHari, tanggal: \nWaktu: \nTempat: {usaha}\nAcara: \n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu/Saudara/i tepat waktu.\n\nDemikian undangan ini kami sampaikan. Atas perhatiannya kami ucapkan terima kasih.',
+};
+const templateSurat = (kat, p, atur) => (TEMPLATE_SURAT[kat] || 'Dengan hormat,\n\n(tuliskan isi surat)\n\nDemikian surat ini kami sampaikan. Atas perhatiannya kami ucapkan terima kasih.')
+  .replace(/\{nama\}/g, p ? p.nama : '(nama)').replace(/\{id_staf\}/g, p && p.id_staf ? p.id_staf : '-').replace(/\{jabatan\}/g, p && p.jabatan ? p.jabatan : 'Staf').replace(/\{usaha\}/g, atur.usaha || BG.C.NAMA);
+
+async function halSurat(tab, tahun) {
+  tab = TAB_SURAT.some(([t]) => t === tab) ? tab : 'semua';
+  loading('surat');
+  const d = await A('admin_surat', { aksi: 'daftar', tahun: tahun || 0 }).catch(err => { toast(err.message, 'err'); return null; });
+  if (!d) return;
+  const pegMap = Object.fromEntries(d.pegawai.map(p => [p.id, p]));
+  // Satukan surat dan kontrak menjadi satu daftar arsip.
+  const kontrak = d.kontrak.filter(k => String(k.disetujui_at).slice(0, 4) === String(d.tahun)).map(k => ({
+    kontrak: true, id: k.id, jenis: 'kontrak', kategori: 'Perjanjian Kerja', nomor: `BG-${k.periode}-${String(k.id).padStart(4, '0')}`,
+    tanggal: wibTgl(k.disetujui_at), perihal: `${k.judul || 'Perjanjian Kerja'} periode ${k.periode}`, tujuan: (pegMap[k.pegawai_id] || {}).nama || k.nama || '-',
+    pegawai_id: k.pegawai_id, owner: !!k.owner_setuju_at, email_status: k.email_status, email: k.email,
+  }));
+  const semua = [...d.surat, ...kontrak].sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || (b.id - a.id));
+  const n = j => semua.filter(x => x.jenis === j).length;
+  const filter = { tab, peg: simpan.get('bg_surat_peg') || '', cari: '' };
+  const thList = [...new Set([d.tahun, +d.hari_ini.slice(0, 4), +d.hari_ini.slice(0, 4) - 1, +d.hari_ini.slice(0, 4) - 2])].sort((a, b) => b - a);
+  shell('surat', `
+    <div class="page-head"><div><h1>${ikon('surat')} Arsip Surat</h1><p class="muted">Semua surat ${e(d.atur.usaha)} tersimpan di sini: surat keluar, surat masuk, slip gaji dari aplikasi Penggajian, dan perjanjian kerja staf.</p></div></div>
+    <div class="stats">
+      <div class="stat info"><span>${n('keluar')}</span>Surat keluar</div>
+      <div class="stat"><span>${n('masuk')}</span>Surat masuk</div>
+      <div class="stat ok"><span>${n('gaji')}</span>Slip gaji</div>
+      <div class="stat late"><span>${n('kontrak')}</span>Perjanjian kerja</div>
+    </div>
+    <div class="card">
+      <div class="lap-aksi" style="margin-bottom:.8rem">
+        <button class="btn primary" id="sBuat">✍️ Buat surat keluar</button>
+        <button class="btn" id="sUnggah">⬆️ Unggah arsip (PDF / foto)</button>
+        <button class="btn" id="sAtur">${ikon('set')} Pengaturan surat</button>
+      </div>
+      <div class="chips">${TAB_SURAT.map(([t, l]) => `<a class="chip" href="#surat/${t}/${d.tahun}"><input type="radio" name="tabS" ${t === tab ? 'checked' : ''}><span>${l}${t === 'semua' ? '' : ` (${n(t)})`}</span></a>`).join('')}</div>
+      <div class="grid3-s">
+        <label>Tahun<select id="sTahun">${thList.map(t => `<option ${t === d.tahun ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Staf<select id="sPeg"><option value="">Semua staf</option>${d.pegawai.map(p => `<option value="${p.id}" ${String(p.id) === filter.peg ? 'selected' : ''}>${e(p.nama)}${p.id_staf ? ' · ' + e(p.id_staf) : ''}</option>`).join('')}</select></label>
+        <label>Cari<input id="sCari" placeholder="Nomor, perihal, nama…"></label>
+      </div>
+      <div class="table-wrap"><table class="list"><thead><tr><th>Tanggal</th><th>Nomor</th><th>Jenis</th><th>Perihal</th><th>Kepada / Dari / Staf</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
+      <p class="muted small" id="sInfo"></p>
+    </div>
+    <div class="card"><h2>🔗 Terhubung otomatis</h2>
+      <p class="muted small"><b>Slip gaji:</b> setiap slip yang dibuat di aplikasi Penggajian (Simpan, Bagikan, atau Kirim email) otomatis masuk ke sini, asalkan aplikasi Penggajian sudah dihubungkan ke Absen lewat menu ⋮ › <i>Hubungkan aplikasi Absen</i>. Slip yang dibuat ulang untuk staf dan bulan yang sama menggantikan arsip lama (ditandai revisi).<br>
+      <b>Perjanjian kerja:</b> kontrak yang ditandatangani staf saat daftar ulang tampil di sini. Persetujuan owner dan kirim email tetap di menu Pegawai › Arsip Kontrak Kerja.<br>
+      <b>Surat keluar:</b> nomor surat dibuat otomatis berurutan per tahun, misalnya <code>001/SP/${e(d.atur.kode)}/XII/${d.tahun}</code>.</p></div>`);
+  const body = document.getElementById('sBody'), info = document.getElementById('sInfo');
+  function gambar() {
+    const cari = filter.cari.toLowerCase();
+    const rows = semua.filter(x => (filter.tab === 'semua' || x.jenis === filter.tab) && (!filter.peg || String(x.pegawai_id) === filter.peg)
+      && (!cari || [x.nomor, x.perihal, x.tujuan, x.kategori].join(' ').toLowerCase().includes(cari)));
+    body.innerHTML = rows.map(x => {
+      const jenis = `<span class="badge ${x.jenis === 'keluar' ? 'info' : x.jenis === 'gaji' ? 'ok' : x.jenis === 'kontrak' ? 'warn' : ''}">${LABEL_JENIS[x.jenis]}</span>${x.kategori && x.kategori !== LABEL_JENIS[x.jenis] && x.kategori !== 'Slip Gaji' ? `<br><small class="muted">${e(x.kategori)}</small>` : ''}`;
+      let ket = '';
+      if (x.jenis === 'gaji') ket = `<br><small class="muted">Gaji bersih ${rupiah(x.data && x.data.gaji_bersih)}${x.data && x.data.revisi ? ` · revisi ${x.data.revisi}` : ''}</small>`;
+      else if (x.kontrak) ket = `<br><small class="${x.owner ? 'muted' : 'txt-bad'}">${x.owner ? 'Disetujui owner' : 'Menunggu persetujuan owner'}${x.email_status === 'terkirim' ? ' · PDF terkirim' : ''}</small>`;
+      else if (x.data && Array.isArray(x.data.kirim) && x.data.kirim.length) ket = `<br><small class="muted">📧 Terkirim ke ${e(x.data.kirim[x.data.kirim.length - 1].email)}</small>`;
+      const sumber = x.sumber === 'penggajian' ? '<br><small class="muted">dari aplikasi Penggajian</small>' : x.file_path && !x.kontrak && x.jenis !== 'gaji' ? `<br><small class="muted">${x.data && x.data.tte_kode ? 'dibuat di sistem' : 'unggahan'} · ${ukuranFile(x.file_ukuran)}</small>` : '';
+      const aksi = x.kontrak
+        ? `<button class="btn small" data-kpdf="${x.id}" title="Lihat PDF">📄</button><a class="btn small" href="#pegawai" title="Kelola di menu Pegawai">${ikon('users')}</a>`
+        : `<button class="btn small" data-s="lihat" data-id="${x.id}" title="Lihat">📄</button><button class="btn small" data-s="unduh" data-id="${x.id}" title="Unduh">${ikon('dl')}</button>${x.jenis !== 'masuk' ? `<button class="btn small" data-s="kirim" data-id="${x.id}" title="Kirim lewat email">📧</button>` : ''}<button class="btn small danger" data-s="hapus" data-id="${x.id}" title="Hapus dari arsip">${ikon('trash')}</button>`;
+      return `<tr><td>${tglPendekS(x.tanggal)}</td><td><span class="no-surat">${e(x.nomor || '-')}</span></td><td><div>${jenis}</div></td><td class="wrap"><div>${e(x.perihal)}${ket}${sumber}</div></td><td class="wrap"><div>${e(x.tujuan)}${x.pegawai_id && pegMap[x.pegawai_id] && pegMap[x.pegawai_id].id_staf && !String(x.tujuan).includes(pegMap[x.pegawai_id].id_staf) ? `<br><small class="muted">${e(pegMap[x.pegawai_id].id_staf)}</small>` : ''}</div></td><td><div class="act act-s">${aksi}</div></td></tr>`;
+    }).join('') || `<tr><td colspan="6" class="muted">Belum ada ${filter.tab === 'semua' ? 'surat' : LABEL_JENIS[filter.tab].toLowerCase()} di arsip tahun ${d.tahun}.</td></tr>`;
+    info.textContent = `${rows.length} dokumen ditampilkan · tahun ${d.tahun}.`;
+  }
+  gambar();
+  const $ = id => document.getElementById(id);
+  $('sTahun').onchange = () => { location.hash = `#surat/${tab}/${$('sTahun').value}`; };
+  $('sPeg').onchange = () => { filter.peg = $('sPeg').value; simpan.set('bg_surat_peg', filter.peg || null); gambar(); };
+  $('sCari').oninput = () => { filter.cari = $('sCari').value.trim(); gambar(); };
+  $('sBuat').onclick = () => dialogBuatSurat(d, () => halSurat(tab, d.tahun));
+  $('sUnggah').onclick = () => dialogUnggahSurat(d, () => halSurat(tab, d.tahun));
+  $('sAtur').onclick = () => dialogAturSurat(d, () => halSurat(tab, d.tahun));
+  body.onclick = async ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.kpdf) {
+      b.disabled = true;
+      try { const x = await A('admin_kontrak', { aksi: 'pdf', id: +b.dataset.kpdf }); bukaUrl(x.url); } catch (err) { toast(err.message, 'err'); }
+      b.disabled = false; return;
+    }
+    const a = b.dataset.s, id = +b.dataset.id, x = semua.find(r => !r.kontrak && r.id === id);
+    if (!a || !x) return;
+    if (a === 'hapus' && !confirm(`Hapus ${LABEL_JENIS[x.jenis].toLowerCase()} "${x.perihal}" (${x.nomor || '-'}) dari arsip? File-nya ikut terhapus dan tidak bisa dikembalikan.`)) return;
+    let email = '';
+    if (a === 'kirim') {
+      const p = pegMap[x.pegawai_id];
+      email = prompt(`Kirim "${x.perihal}" ke email:`, (x.data && x.data.email) || (p && p.email) || '');
+      if (!email) return;
+    }
+    b.disabled = true;
+    try {
+      const r = await A('admin_surat', { aksi: a === 'unduh' ? 'lihat' : a, id, unduh: a === 'unduh', email });
+      if (r.url) { bukaUrl(r.url); return; }
+      toast(r.pesan, 'ok', 7000);
+      if (a === 'hapus' || a === 'kirim') halSurat(tab, d.tahun);
+    } catch (err) { toast(err.message, 'err'); }
+    finally { b.disabled = false; }
+  };
+}
+function wibTgl(iso) { return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); }
+function bukaUrl(url) { const w = window.open(url, '_blank', 'noopener'); if (!w) location.href = url; }
+function unduhDataUrl(dataUrl, nama) {
+  fetch(dataUrl).then(r => r.blob()).then(blob => {
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  });
+}
+const opsiStaf = (d, pilih) => `<option value="">— tidak terkait staf —</option>${d.pegawai.filter(p => p.aktif).map(p => `<option value="${p.id}" ${+pilih === p.id ? 'selected' : ''}>${e(p.nama)}${p.id_staf ? ' · ' + e(p.id_staf) : ''}</option>`).join('')}`;
+
+function dialogBuatSurat(d, selesai) {
+  const dlg = document.getElementById('dlgEdit');
+  dlg.innerHTML = `<form id="fSurat" class="dlg-surat">
+    <h2 style="margin-bottom:.2rem">✍️ Buat Surat Keluar</h2>
+    <p class="muted small" style="margin:0 0 .8rem">Surat dibuat sebagai PDF ber-kop ${e(d.atur.usaha)}, ditandatangani secara elektronik atas nama ${e(d.atur.penanda || 'pemilik')}, lalu tersimpan di arsip.</p>
+    <div class="grid2">
+      <label>Jenis surat<select name="kategori">${d.kategori.map(k => `<option>${e(k)}</option>`).join('')}</select></label>
+      <label>Tanggal surat<input type="date" name="tanggal" value="${d.hari_ini}" required></label>
+    </div>
+    <p class="small" style="margin:-.2rem 0 .8rem">Nomor surat: <b id="sNomor" class="kode-sel">…</b> <span class="muted">(otomatis)</span></p>
+    <label>Staf terkait (opsional)<select name="pegawai_id">${opsiStaf(d)}</select></label>
+    <label>Kepada Yth.<input name="tujuan" maxlength="200" required placeholder="Nama penerima / instansi"></label>
+    <div class="grid2">
+      <label>Perihal<input name="perihal" maxlength="200" required placeholder="Contoh: Surat Peringatan Pertama"></label>
+      <label>Lampiran<input name="lampiran" maxlength="80" placeholder="-"></label>
+    </div>
+    <label>Isi surat<textarea name="isi" rows="12" class="mono" required></textarea></label>
+    <p class="muted small">Pisahkan paragraf dengan satu baris kosong. Kop, tanggal, nomor, dan tanda tangan dibuat otomatis.</p>
+    <div class="row-between" style="margin:0;flex-wrap:wrap;gap:.5rem">
+      <button class="btn primary" id="sSimpan">Simpan &amp; arsipkan</button>
+      <button type="button" class="btn" id="sContoh">Lihat contoh PDF</button>
+      <button type="button" class="btn" id="sBatal">Batal</button></div></form>`;
+  dlg.showModal();
+  const f = document.getElementById('fSurat'), el = n => f.elements[n];
+  let isiAwal = '';
+  const isiTemplate = () => {
+    const p = d.pegawai.find(x => x.id === +el('pegawai_id').value);
+    if (!el('isi').value.trim() || el('isi').value === isiAwal) { isiAwal = templateSurat(el('kategori').value, p, d.atur); el('isi').value = isiAwal; }
+    if (p && !el('tujuan').value.trim()) el('tujuan').value = p.nama + (p.id_staf ? ` (${p.id_staf})` : '');
+    if (!el('perihal').value.trim() || el('perihal').dataset.auto) { el('perihal').value = el('kategori').value === 'Surat Lainnya' ? '' : el('kategori').value.replace(/ \/.*$/, ''); el('perihal').dataset.auto = '1'; }
+  };
+  el('perihal').oninput = () => delete el('perihal').dataset.auto;
+  const nomor = async () => {
+    try { const x = await A('admin_surat', { aksi: 'nomor', kategori: el('kategori').value, tanggal: el('tanggal').value }); document.getElementById('sNomor').textContent = x.nomor; }
+    catch (err) { document.getElementById('sNomor').textContent = '-'; }
+  };
+  el('kategori').onchange = () => { isiTemplate(); nomor(); };
+  el('tanggal').onchange = nomor;
+  el('pegawai_id').onchange = () => { el('tujuan').value = ''; isiTemplate(); };
+  isiTemplate(); nomor();
+  document.getElementById('sBatal').onclick = () => dlg.close();
+  const data = () => Object.fromEntries(new FormData(f));
+  document.getElementById('sContoh').onclick = async function () {
+    this.disabled = true; this.textContent = 'Membuat PDF…';
+    try { const x = await A('admin_surat', Object.assign({ aksi: 'pratinjau' }, data())); unduhDataUrl(x.pdf, x.nama); } catch (err) { toast(err.message, 'err'); }
+    this.disabled = false; this.textContent = 'Lihat contoh PDF';
+  };
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const b = document.getElementById('sSimpan');
+    if (!confirm('Simpan surat ini? Nomor surat dipakai permanen dan tanda tangan elektronik pemilik dibubuhkan.')) return;
+    b.disabled = true; b.textContent = 'Menyimpan…';
+    try {
+      const x = await A('admin_surat', Object.assign({ aksi: 'buat' }, data()));
+      dlg.close(); toast(x.pesan, 'ok', 8000); selesai();
+      if (confirm(`Surat ${x.nomor} tersimpan. Buka PDF-nya sekarang?`)) { const u = await A('admin_surat', { aksi: 'lihat', id: x.id }); bukaUrl(u.url); }
+    } catch (err) { toast(err.message, 'err'); b.disabled = false; b.textContent = 'Simpan & arsipkan'; }
+  };
+}
+
+// Foto dikecilkan dan diubah ke JPEG; PDF dikirim apa adanya (maks 5 MB).
+function bacaFileArsip(file) {
+  return new Promise((ok, no) => {
+    if (!file) return no(new Error('Pilih file PDF atau foto surat.'));
+    const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (!pdf && !/^image\//.test(file.type)) return no(new Error('File harus PDF atau foto.'));
+    if (pdf && file.size > 5 * 1024 * 1024) return no(new Error('Ukuran PDF maksimal 5 MB.'));
+    const r = new FileReader();
+    r.onerror = () => no(new Error('File tidak bisa dibaca.'));
+    r.onload = () => {
+      if (pdf) return ok({ data: String(r.result).replace(/^data:[^,]*,/, 'data:application/pdf;base64,'), nama: file.name });
+      const img = new Image();
+      img.onerror = () => no(new Error('Foto tidak bisa dibaca.'));
+      img.onload = () => {
+        const mx = 2200, s = Math.min(1, mx / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        ok({ data: c.toDataURL('image/jpeg', 0.85), nama: file.name.replace(/\.[^.]+$/, '') + '.jpg' });
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+function dialogUnggahSurat(d, selesai) {
+  const dlg = document.getElementById('dlgEdit');
+  dlg.innerHTML = `<form id="fUnggah" class="dlg-surat">
+    <h2 style="margin-bottom:.2rem">⬆️ Unggah Arsip Surat</h2>
+    <p class="muted small" style="margin:0 0 .8rem">Untuk surat yang sudah dibuat di luar sistem (Word, tulisan tangan, surat dari pihak lain). Unggah PDF atau foto surat.</p>
+    <div class="chips"><label class="chip"><input type="radio" name="jenis" value="keluar" checked><span>Surat keluar</span></label><label class="chip"><input type="radio" name="jenis" value="masuk"><span>Surat masuk</span></label></div>
+    <div class="grid2">
+      <label>Jenis surat<select name="kategori"></select></label>
+      <label>Tanggal surat<input type="date" name="tanggal" value="${d.hari_ini}" required></label>
+    </div>
+    <label><span id="lNomor">Nomor surat (kosongkan = otomatis)</span><input name="nomor" maxlength="80"></label>
+    <label><span id="lTujuan">Kepada</span><input name="tujuan" maxlength="200" required></label>
+    <label>Perihal<input name="perihal" maxlength="200" required></label>
+    <label>Staf terkait (opsional)<select name="pegawai_id">${opsiStaf(d)}</select></label>
+    <label>File surat (PDF atau foto)<input type="file" name="file" accept="application/pdf,image/*" required></label>
+    <div class="row-between" style="margin:0"><button class="btn primary" id="uSimpan">Unggah &amp; arsipkan</button><button type="button" class="btn" id="uBatal">Batal</button></div></form>`;
+  dlg.showModal();
+  const f = document.getElementById('fUnggah'), el = n => f.elements[n];
+  const ganti = () => {
+    const masuk = f.querySelector('[name=jenis]:checked').value === 'masuk';
+    el('kategori').innerHTML = (masuk ? d.kategori_masuk : d.kategori).map(k => `<option>${e(k)}</option>`).join('');
+    document.getElementById('lNomor').textContent = masuk ? 'Nomor surat dari pengirim (opsional)' : 'Nomor surat (kosongkan = otomatis)';
+    document.getElementById('lTujuan').textContent = masuk ? 'Dari (pengirim)' : 'Kepada';
+  };
+  f.querySelectorAll('[name=jenis]').forEach(r => r.onchange = ganti); ganti();
+  document.getElementById('uBatal').onclick = () => dlg.close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const b = document.getElementById('uSimpan'); b.disabled = true; b.textContent = 'Mengunggah…';
+    try {
+      const file = await bacaFileArsip(el('file').files[0]);
+      const v = Object.fromEntries(new FormData(f)); delete v.file;
+      const x = await A('admin_surat', Object.assign({ aksi: 'unggah' }, v, { file: file.data, file_nama: file.nama }));
+      dlg.close(); toast(x.pesan, 'ok', 8000); selesai();
+    } catch (err) { toast(err.message, 'err'); b.disabled = false; b.textContent = 'Unggah & arsipkan'; }
+  };
+}
+
+function dialogAturSurat(d, selesai) {
+  const dlg = document.getElementById('dlgEdit');
+  dlg.innerHTML = `<form id="fAtur" class="dlg-surat">
+    <h2 style="margin-bottom:.6rem">${ikon('set')} Pengaturan Surat</h2>
+    <label>Kode usaha di nomor surat<input name="kode" maxlength="10" value="${e(d.atur.kode)}" placeholder="BGC"></label>
+    <label>Kota (tampil sebelum tanggal surat)<input name="kota" maxlength="60" value="${e(d.atur.kota)}" placeholder="Contoh: Lubuk Pakam"></label>
+    <label>Jabatan penanda tangan<input name="jabatan" maxlength="60" value="${e(d.atur.jabatan)}" placeholder="Pemilik"></label>
+    <p class="muted small">Nama penanda tangan (${e(d.atur.penanda || 'belum diisi')}), nama usaha, dan alamat kop diambil dari Pengaturan › Kontrak Kerja, supaya sama dengan kop perjanjian kerja.</p>
+    <div class="row-between" style="margin:0"><button class="btn primary">Simpan</button><button type="button" class="btn" id="aBatal">Batal</button></div></form>`;
+  dlg.showModal();
+  document.getElementById('aBatal').onclick = () => dlg.close();
+  document.getElementById('fAtur').onsubmit = async ev => {
+    ev.preventDefault();
+    try { const x = await A('admin_surat', Object.assign({ aksi: 'atur' }, Object.fromEntries(new FormData(ev.target)))); dlg.close(); toast(x.pesan); selesai(); } catch (err) { toast(err.message, 'err'); }
+  };
+}
+
 // ================= RUTE =================
 async function rute() {
   if (!TOKEN) {
@@ -836,6 +1101,7 @@ async function rute() {
   }
   if (hal === 'rekap') return halRekap(+a || 0, +b || 0);
   if (hal === 'pegawai') return halPegawai(a);
+  if (hal === 'surat') return halSurat(a, +b || 0);
   if (hal === 'pengaturan') return halPengaturan();
   if (hal === 'password') return halPassword();
   return halHari(a);
