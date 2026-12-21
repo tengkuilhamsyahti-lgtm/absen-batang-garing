@@ -37,11 +37,12 @@ Pasal 2 - Jangka Waktu dan Perpanjangan
 
 Pasal 3 - Kepatuhan pada Jam Kerja
 (1) Waktu kerja mengikuti jadwal shift yang ditetapkan oleh PIHAK PERTAMA, yaitu Shift Siang pukul {shift_siang} dan Shift Malam pukul {shift_malam}.
-(2) PIHAK KEDUA wajib mematuhi jam kerja, yaitu datang tepat waktu sesuai shift, bekerja penuh selama jam kerja, dan tidak meninggalkan tempat kerja sebelum jam kerja selesai tanpa izin PIHAK PERTAMA.
-(3) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Setiap keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
-(4) Perubahan jadwal atau tukar shift hanya dapat dilakukan dengan persetujuan PIHAK PERTAMA.
-(5) Apabila diperlukan, misalnya saat ada acara atau pengunjung sedang ramai, PIHAK KEDUA bersedia bekerja melebihi jam kerja atas permintaan PIHAK PERTAMA.
-(6) Bonus atau kompensasi atas tambahan jam kerja sebagaimana dimaksud pada ayat (5) dihitung dan dibayarkan oleh PIHAK PERTAMA.
+(2) Pada hari Sabtu, PIHAK KEDUA wajib bekerja 2 (dua) shift, yaitu Shift Siang dan Shift Malam, kecuali dalam kondisi tertentu yang diizinkan oleh PIHAK PERTAMA.
+(3) PIHAK KEDUA wajib mematuhi jam kerja, yaitu datang tepat waktu sesuai shift, bekerja penuh selama jam kerja, dan tidak meninggalkan tempat kerja sebelum jam kerja selesai tanpa izin PIHAK PERTAMA.
+(4) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Setiap keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
+(5) Perubahan jadwal atau tukar shift hanya dapat dilakukan dengan persetujuan PIHAK PERTAMA.
+(6) Apabila diperlukan, misalnya saat ada acara atau pengunjung sedang ramai, PIHAK KEDUA bersedia bekerja melebihi jam kerja atas permintaan PIHAK PERTAMA.
+(7) Bonus atau kompensasi atas tambahan jam kerja sebagaimana dimaksud pada ayat (6) dihitung dan dibayarkan oleh PIHAK PERTAMA.
 
 Pasal 4 - Kepatuhan pada Aturan Batang Garing
 (1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang menjadi bagian tidak terpisahkan dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan oleh PIHAK PERTAMA di kemudian hari.
@@ -61,7 +62,7 @@ Pasal 6 - Hak PIHAK KEDUA
 (3) Upah dibayarkan setiap bulan pada tanggal 1 (satu) untuk masa kerja bulan sebelumnya. Apabila tanggal tersebut jatuh pada hari libur, pembayaran dilakukan pada hari kerja berikutnya.
 (4) PIHAK KEDUA wajib memberitahukan setiap perubahan rekening kepada PIHAK PERTAMA paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Selama belum ada pemberitahuan, pembayaran tetap dilakukan ke rekening sebagaimana tercantum pada ayat (2).
 (5) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2), atau ke rekening terakhir yang diberitahukan oleh PIHAK KEDUA, dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
-(6) PIHAK KEDUA berhak atas libur (cuti) sebanyak {jatah_libur} hari setiap bulan, yang diajukan melalui aplikasi absensi.
+(6) PIHAK KEDUA berhak atas libur (cuti) sebanyak {jatah_libur} hari setiap bulan, yang diajukan melalui aplikasi absensi. Apabila jatah cuti tersebut tidak diambil dalam bulan yang bersangkutan, PIHAK PERTAMA memberikan bonus kepada PIHAK KEDUA yang dihitung dan dibayarkan oleh PIHAK PERTAMA.
 (7) Hak lain di luar yang tercantum dalam pasal ini hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
 
 Pasal 7 - Kekayaan Intelektual
@@ -108,16 +109,17 @@ Pasal 13 - Penyelesaian Perselisihan dan Penutup
 (3) Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
 
 export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk melalui aplikasi dengan selfie di lokasi. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
-2. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan yang berulang akan mendapat teguran.
-3. Tidak masuk kerja tanpa keterangan dicatat sebagai alpa dan dapat dikenai sanksi.
-4. Cuti paling banyak {jatah_libur} hari per bulan dan diajukan melalui aplikasi pada hari yang bersangkutan.
-5. Izin sakit hanya dapat diberikan secara langsung oleh pemilik.
-6. Menjaga kebersihan, kerapian, dan kenyamanan area kerja dan area pelanggan.
-7. Bersikap sopan dan ramah kepada pelanggan dan rekan kerja.
-8. Tidak menggunakan HP untuk keperluan pribadi saat melayani pelanggan, kecuali keadaan darurat.
-9. Dilarang mengambil, memakai, atau membawa pulang barang dan bahan milik usaha tanpa izin.
-10. Menjaga kerahasiaan resep, harga pokok, dan data usaha. Menu, logo, konten, dan karya lain yang dibuat selama bekerja adalah milik {tempat} dan tidak boleh diklaim atau digunakan di luar usaha.
-11. Pelanggaran terhadap peraturan ini dikenai sanksi sesuai Pasal 11 Perjanjian Kerja, mulai dari teguran lisan, surat peringatan (SP1 sampai SP3), hingga pengakhiran perjanjian.`;
+2. Pada hari Sabtu, semua staf masuk 2 shift (siang dan malam), kecuali diizinkan oleh pemilik.
+3. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan yang berulang akan mendapat teguran.
+4. Tidak masuk kerja tanpa keterangan dicatat sebagai alpa dan dapat dikenai sanksi.
+5. Cuti paling banyak {jatah_libur} hari per bulan dan diajukan melalui aplikasi pada hari yang bersangkutan. Cuti yang tidak diambil diganti dengan bonus dari pemilik.
+6. Izin sakit hanya dapat diberikan secara langsung oleh pemilik.
+7. Menjaga kebersihan, kerapian, dan kenyamanan area kerja dan area pelanggan.
+8. Bersikap sopan dan ramah kepada pelanggan dan rekan kerja.
+9. Tidak menggunakan HP untuk keperluan pribadi saat melayani pelanggan, kecuali keadaan darurat.
+10. Dilarang mengambil, memakai, atau membawa pulang barang dan bahan milik usaha tanpa izin.
+11. Menjaga kerahasiaan resep, harga pokok, dan data usaha. Menu, logo, konten, dan karya lain yang dibuat selama bekerja adalah milik {tempat} dan tidak boleh diklaim atau digunakan di luar usaha.
+12. Pelanggaran terhadap peraturan ini dikenai sanksi sesuai Pasal 11 Perjanjian Kerja, mulai dari teguran lisan, surat peringatan (SP1 sampai SP3), hingga pengakhiran perjanjian.`;
 
 const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const HARI_PANJANG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
