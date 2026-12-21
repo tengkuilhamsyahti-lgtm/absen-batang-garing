@@ -13,6 +13,7 @@ export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan d
    Alamat: {alamat}
    No. HP: {no_hp}
    Email: {email}
+   Rekening Gaji: {bank} No. {rekening} a.n. {nama}
    selanjutnya disebut PIHAK KEDUA.
 
 Kedua belah pihak sepakat mengikatkan diri dalam perjanjian kerja dengan ketentuan sebagai berikut.
@@ -47,9 +48,11 @@ Pasal 5 - Bekerja Sepenuh Hati dan Profesional
 
 Pasal 6 - Hak PIHAK KEDUA
 (1) PIHAK KEDUA berhak menerima hak sesuai dengan kesepakatan yang dibuat bersama PIHAK PERTAMA.
-(2) Besaran upah PIHAK KEDUA ditetapkan secara tersendiri sesuai kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening {bank} nomor {rekening}.
-(3) PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
-(4) Hak lain di luar yang tercantum di atas hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
+(2) Besaran upah PIHAK KEDUA ditetapkan secara tersendiri sesuai kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening atas nama PIHAK KEDUA sebagai berikut: Bank {bank}, nomor rekening {rekening}.
+(3) PIHAK KEDUA wajib memberitahukan kepada PIHAK PERTAMA setiap perubahan rekening paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Sebelum ada pemberitahuan, pembayaran tetap dilakukan ke rekening yang tercantum pada ayat (2).
+(4) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2) atau rekening terakhir yang diberitahukan PIHAK KEDUA dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
+(5) PIHAK KEDUA berhak atas {jatah_libur} hari libur (cuti) setiap bulan yang diajukan melalui aplikasi.
+(6) Hak lain di luar yang tercantum di atas hanya berlaku apabila telah disepakati bersama oleh kedua belah pihak.
 
 Pasal 7 - Kekayaan Intelektual
 (1) Segala bentuk kekayaan intelektual {tempat}, termasuk namun tidak terbatas pada nama dan merek usaha, logo, menu, resep, racikan dan cara penyajian, nama produk, desain, foto, video, konten media sosial, materi promosi, serta ide dan karya lain yang dibuat, dikembangkan, atau disempurnakan oleh PIHAK KEDUA selama masa kerja atau dengan memakai fasilitas usaha, adalah milik {tempat} sepenuhnya.
