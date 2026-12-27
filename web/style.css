@@ -464,3 +464,14 @@ a.chip{text-decoration:none!important}
 .no-surat{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:.8rem;white-space:nowrap}
 .act-s{justify-content:flex-end;flex-wrap:nowrap}
 .act-s .btn{padding:.32rem .5rem}
+/* HP layar sempit (mis. lebar 360): isi tidak boleh melebar dan mendorong menu bawah keluar layar */
+@media (max-width:400px){
+  .mode-admin table.list .badge{white-space:normal}
+  .mode-admin table.list td>*,.mode-admin .card label{min-width:0}
+  .mode-admin .card :has(>label>input[type=date]){grid-template-columns:minmax(0,1fr)}
+  .mode-admin .card input[type=date]{min-width:0;max-width:100%}
+  .sidebar nav{min-width:0;width:100%}
+  .sidebar nav a{flex:1 1 auto;min-width:0;padding:.45rem .1rem;font-size:.6rem}
+  .mode-admin table.list td:first-child{flex-wrap:wrap;gap:.15rem .5rem}
+  .mode-admin table.list td:first-child>br{display:none}
+}
