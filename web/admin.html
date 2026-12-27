@@ -930,12 +930,17 @@ async function halSurat(tab, tahun) {
     let email = '';
     if (a === 'kirim') {
       const p = pegMap[x.pegawai_id];
-      email = prompt(`Kirim "${x.perihal}" ke email:`, (x.data && x.data.email) || (p && p.email) || '');
+      email = prompt(`Kirim "${x.perihal}"${x.jenis === 'gaji' && x.kategori === 'Slip Gaji' ? ' beserta rekap absennya' : ''} ke email:`, (x.data && x.data.email) || (p && p.email) || '');
       if (!email) return;
     }
     b.disabled = true;
     try {
-      const r = await A('admin_surat', { aksi: a === 'unduh' ? 'lihat' : a, id, unduh: a === 'unduh', email });
+      const minta = { aksi: a === 'unduh' ? 'lihat' : a, id, unduh: a === 'unduh', email };
+      let r = await A('admin_surat', minta);
+      if (r.tanpa_rekap) {
+        if (!confirm(`${r.pesan}\n\nKirim slip gaji tanpa rekap absen?`)) return;
+        r = await A('admin_surat', { ...minta, tanpa_rekap: true });
+      }
       if (r.url) { bukaUrl(r.url); return; }
       toast(r.pesan, 'ok', 7000);
       if (a === 'hapus' || a === 'kirim') halSurat(tab, d.tahun);

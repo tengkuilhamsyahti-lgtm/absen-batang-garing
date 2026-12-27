@@ -5,6 +5,7 @@ import nodemailer from "npm:nodemailer@6.9.16";
 import { KONTRAK_DEFAULT, PERATURAN_DEFAULT, buatPdfKontrak, hariTglPanjang, isiTemplate, tglPanjang, tugasJabatan } from "./kontrak.ts";
 import { type DataSurat, buatPdfSurat, nomorSurat } from "./surat.ts";
 import { KATEGORI_MASUK, KATEGORI_SURAT, buatPdfSurat as buatPdfSuratArsip, formatNomor, urutDariNomor } from "./arsip_surat.ts";
+import { buatPdfRekapAbsen, hitungRekapAbsen } from "./rekap_absen.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -439,6 +440,19 @@ function dataSuratPdf(s: Record<string, string>, v: { tanggal: string; nomor: st
   };
 }
 const keDataUrl = (bin: Uint8Array) => { let x = ""; for (let i = 0; i < bin.length; i += 0x8000) x += String.fromCharCode(...bin.subarray(i, i + 0x8000)); return "data:application/pdf;base64," + btoa(x); };
+
+// Rekap absen satu staf untuk satu bulan ("2026-12"), dilampirkan saat slip gaji dikirim lewat email.
+async function lampiranRekapAbsen(pegawaiId: number, periode: string, s: Record<string, string>) {
+  const p: any = await q(db.from("pegawai").select("id,nama,id_staf,created_at").eq("id", pegawaiId).maybeSingle());
+  if (!p) return null;
+  const awal = periode + "-01", akhir = new Date(Date.UTC(+periode.slice(0, 4), +periode.slice(5, 7), 0)).toISOString().slice(0, 10);
+  const absensi: any[] = (await q(db.from("absensi").select("*").eq("pegawai_id", p.id).gte("tanggal", awal).lte("tanggal", akhir))) ?? [];
+  const r = hitungRekapAbsen({ awal, akhir, hariIni: sekarang().tgl, dibuat: String(p.created_at || "").slice(0, 10), absensi, pengaturan: s });
+  return {
+    filename: `Rekap-Absen-${periode}-${namaFileAman(p.nama)}.pdf`, contentType: "application/pdf",
+    content: await buatPdfRekapAbsen({ tempat: namaUsaha(s), nama: p.nama, idStaf: p.id_staf, periode, rekap: r, logo: await logoPng() }),
+  };
+}
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const tambahHari = (tgl: string, n: number) => { const d = new Date(tgl + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -1233,18 +1247,26 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const { data } = await db.storage.from("dokumen").download(r.file_path);
         if (!data) gagal("File arsip tidak ditemukan.");
         const tempat = namaUsaha(s);
+        // Slip gaji selalu dikirim bersama rekap absennya; slip dari aplikasi biasanya sudah memuatnya di PDF.
+        const perluRekap = r.jenis === "gaji" && r.kategori === "Slip Gaji", rekapDiPdf = perluRekap && r.data?.rekap_absen === true;
+        let rekap: Awaited<ReturnType<typeof lampiranRekapAbsen>> = null;
+        if (perluRekap && !rekapDiPdf && !b.tanpa_rekap) {
+          rekap = r.pegawai_id && r.periode ? await lampiranRekapAbsen(r.pegawai_id, r.periode, s) : null;
+          if (!rekap) return { tanpa_rekap: true, pesan: `Rekap absen tidak ditemukan karena slip ${r.tujuan} tidak terkait dengan pegawai di Absen.` };
+        }
+        const isi = rekap || rekapDiPdf ? "Slip gaji dan rekap absen terlampir." : "Dokumen terlampir.";
         try {
           await kp!.t.sendMail({
             from: `"${tempat.replace(/"/g, "")}" <${kp!.user}>`, to: email, bcc: kp!.user,
             subject: `${r.perihal}${r.nomor && r.nomor !== "-" ? " · No. " + r.nomor : ""} · ${tempat}`,
-            text: `Yth. ${r.tujuan},\n\nBersama email ini kami kirimkan ${r.kategori || "surat"} perihal "${r.perihal}"${r.nomor && r.nomor !== "-" ? " nomor " + r.nomor : ""}. Dokumen terlampir.\n\nHormat kami,\n${tempat}`,
-            html: `<p>Yth. <b>${esc(r.tujuan)}</b>,</p><p>Bersama email ini kami kirimkan ${esc(r.kategori || "surat")} perihal <b>${esc(r.perihal)}</b>${r.nomor && r.nomor !== "-" ? " nomor " + esc(r.nomor) : ""}. Dokumen terlampir.</p><p>Hormat kami,<br>${esc(tempat)}</p>`,
-            attachments: [{ filename: r.file_nama || "surat.pdf", content: new Uint8Array(await data!.arrayBuffer()), contentType: r.file_tipe || "application/pdf" }],
+            text: `Yth. ${r.tujuan},\n\nBersama email ini kami kirimkan ${r.kategori || "surat"} perihal "${r.perihal}"${r.nomor && r.nomor !== "-" ? " nomor " + r.nomor : ""}. ${isi}\n\nHormat kami,\n${tempat}`,
+            html: `<p>Yth. <b>${esc(r.tujuan)}</b>,</p><p>Bersama email ini kami kirimkan ${esc(r.kategori || "surat")} perihal <b>${esc(r.perihal)}</b>${r.nomor && r.nomor !== "-" ? " nomor " + esc(r.nomor) : ""}. ${isi}</p><p>Hormat kami,<br>${esc(tempat)}</p>`,
+            attachments: [{ filename: r.file_nama || "surat.pdf", content: new Uint8Array(await data!.arrayBuffer()), contentType: r.file_tipe || "application/pdf" }, ...(rekap ? [rekap] : [])],
           });
         } catch (e) { gagal("Email gagal dikirim: " + String((e as Error)?.message || e).slice(0, 200)); }
         const riwayat = Array.isArray(r.data?.kirim) ? r.data.kirim : [];
         await q(db.from("surat").update({ data: { ...(r.data || {}), kirim: [...riwayat, { email, waktu: new Date().toISOString() }].slice(-20) } }).eq("id", r.id));
-        return { pesan: `Surat dikirim ke ${email}.` };
+        return { pesan: rekap || rekapDiPdf ? `Slip gaji dan rekap absen dikirim ke ${email}.` : `Surat dikirim ke ${email}.` };
       }
       case "hapus": {
         const r: any = await q(db.from("surat").select("file_path").eq("id", +b.id).maybeSingle());
@@ -1288,7 +1310,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const baris = {
           jenis: "gaji", kategori, nomor, tanggal: tglSlip, periode, perihal: `${kategori} ${teks(b.periode_label, 40) || periode}`, tujuan: p?.nama || nama, pegawai_id: p?.id ?? null,
           file_path: f.path, file_tipe: f.tipe, file_ukuran: f.ukuran, file_nama: teks(b.file_nama, 120) || `Slip-Gaji-${periode}-${namaFileAman(nama)}.pdf`, sumber: "penggajian", dibuat_oleh: await admin(),
-          data: { gaji_bersih: num(b.gaji_bersih), penghasilan: num(b.penghasilan), potongan: num(b.potongan), id_staf: p?.id_staf || idStaf || null, email: email || p?.email || null, revisi: (lama?.data?.revisi ?? 0) + (lama && !sama ? 1 : 0), nomor_lama: [...(lama?.data?.nomor_lama ?? []), ...(lama && !sama ? [lama.nomor] : [])].slice(-10) },
+          data: { gaji_bersih: num(b.gaji_bersih), penghasilan: num(b.penghasilan), potongan: num(b.potongan), rekap_absen: b.rekap_absen === true, id_staf: p?.id_staf || idStaf || null, email: email || p?.email || null, revisi: (lama?.data?.revisi ?? 0) + (lama && !sama ? 1 : 0), nomor_lama: [...(lama?.data?.nomor_lama ?? []), ...(lama && !sama ? [lama.nomor] : [])].slice(-10) },
         };
         if (lama) {
           await q(db.from("surat").update({ ...baris, diubah_at: new Date().toISOString() }).eq("id", lama.id));
