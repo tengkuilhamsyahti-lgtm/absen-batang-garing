@@ -382,6 +382,18 @@ async function pdfKontrakDariBaris(k: any) {
   return new Uint8Array(await data!.arrayBuffer());
 }
 
+// Mengirim PDF kontrak (dan surat keterangan kerja bila sudah terbit) ke email staf, lalu mencatat hasilnya di arsip.
+async function kirimKontrakStaf(k: any, s: Record<string, string>) {
+  const p = await q(db.from("pegawai").select("nama,email,id_staf").eq("id", k.pegawai_id).maybeSingle());
+  const email = p?.email || k.email, nama = p?.nama || k.data?.nama || "";
+  if (!email) return { status: "gagal", pesan: "Pegawai belum punya email.", email: "", ada_surat: false };
+  const sk = await q(db.from("surat_kerja").select("file_pdf").eq("kontrak_id", k.id).not("file_pdf", "is", null).maybeSingle());
+  const surat = sk ? { nama: namaFileSurat(nama), pdf: await pdfKontrakDariBaris(sk) } : null;
+  const h = await kirimEmailKontrak(email, nama, s, k.periode, await pdfKontrakDariBaris(k), namaFileKontrak(nama, k.periode), p?.id_staf, surat);
+  await q(db.from("kontrak").update({ email, email_status: h.status, email_pesan: h.pesan || null }).eq("id", k.id));
+  return { ...h, email, ada_surat: !!surat };
+}
+
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const tambahHari = (tgl: string, n: number) => { const d = new Date(tgl + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -510,7 +522,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
   async info() {
     const s = await pengaturan();
     const { count } = await db.from("admin_akun").select("*", { count: "exact", head: true });
-    return { serverMs: Date.now(), tz: TZ, nama: s.nama_instansi, daftar_buka: s.daftar_buka === "1", kontrak_daftar: s.kontrak_buka === "1", wajah_cek: cekWajahAktif(s), admin_ada: (count ?? 0) > 0 };
+    return { serverMs: Date.now(), tz: TZ, nama: s.nama_instansi, daftar_buka: s.daftar_buka === "1", kontrak_daftar: s.kontrak_buka === "1", wajah_cek: cekWajahAktif(s), admin_ada: (count ?? 0) > 0, email_siap: !!pengirim() };
   },
 
   async daftar(b, c) {
@@ -1035,7 +1047,8 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         if (b.aksi === "setujui") qy = qy.eq("id", +b.id);
         const rows = await q(qy);
         if (!rows.length) gagal(b.aksi === "setujui" ? "Kontrak ini sudah disetujui pemilik." : "Tidak ada kontrak yang menunggu persetujuan.");
-        const belum: string[] = [];
+        const belum: string[] = [], gagalKirim: string[] = [];
+        let terkirim = 0;
         for (const k of rows) {
           k.owner_setuju_at = new Date().toISOString();
           const path = await simpanPdfKontrak(k, await pdfDariKontrak(k, s));
@@ -1044,9 +1057,12 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
           // Kontrak tetap sah walaupun surat gagal terbit; surat bisa diterbitkan lagi dari arsip.
           const alasan = await terbitkanSurat(k, s, admin?.username ?? "admin").catch((e) => { console.error("surat kerja gagal", e); return "PDF surat gagal dibuat"; });
           if (alasan) belum.push(`${k.data?.nama || "Staf"} (${alasan})`);
+          // Email terkirim otomatis. Bila gagal, persetujuan tetap tersimpan dan email bisa dikirim lagi dari arsip.
+          const h = await kirimKontrakStaf(k, s).catch((e) => { console.error("email kontrak gagal", e); return { status: "gagal", pesan: "terjadi kesalahan server" }; });
+          if (h.status === "terkirim") terkirim++; else gagalKirim.push(`${k.data?.nama || "Staf"} (${h.pesan.replace(/\.$/, "")})`);
         }
         const ket = belum.length ? ` Surat Keterangan Kerja belum terbit untuk ${belum.join(", ")}.` : " Surat Keterangan Kerja sudah terbit.";
-        return { pesan: (rows.length === 1 ? `Kontrak ${rows[0].data?.nama || ""} disetujui pemilik.` : `${rows.length} kontrak disetujui pemilik.`) + ket + " Klik Kirim email untuk mengirim PDF ke staf." };
+        return { pesan: (rows.length === 1 ? `Kontrak ${rows[0].data?.nama || ""} disetujui pemilik.` : `${rows.length} kontrak disetujui pemilik.`) + ket + (terkirim ? ` Email terkirim otomatis ke ${terkirim} staf.` : "") + (gagalKirim.length ? ` Email belum terkirim: ${gagalKirim.join(", ")}. Coba lagi dengan tombol Kirim email.` : "") };
       }
       case "surat": {
         const admin = await q(db.from("admin_akun").select("username").eq("id", adminId).maybeSingle());
@@ -1066,15 +1082,9 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const k = await q(db.from("kontrak").select("*").eq("id", +b.id).maybeSingle());
         if (!k?.file_pdf) gagal("PDF kontrak tidak ditemukan.");
         if (!k.owner_setuju_at) gagal("Setujui kontrak ini sebagai pemilik terlebih dahulu.");
-        const p = await q(db.from("pegawai").select("nama,email,id_staf").eq("id", k.pegawai_id).maybeSingle());
-        const email = p?.email || k.email;
-        if (!email) gagal("Pegawai belum punya email.");
-        const sk = await q(db.from("surat_kerja").select("file_pdf").eq("kontrak_id", k.id).not("file_pdf", "is", null).maybeSingle());
-        const surat = sk ? { nama: namaFileSurat(p?.nama || k.data?.nama || ""), pdf: await pdfKontrakDariBaris(sk) } : null;
-        const h = await kirimEmailKontrak(email, p?.nama || k.data?.nama || "", s, k.periode, await pdfKontrakDariBaris(k), namaFileKontrak(p?.nama || "", k.periode), p?.id_staf, surat);
-        await q(db.from("kontrak").update({ email, email_status: h.status, email_pesan: h.pesan || null }).eq("id", k.id));
+        const h = await kirimKontrakStaf(k, s);
         if (h.status !== "terkirim") gagal("Email belum terkirim: " + h.pesan);
-        return { pesan: `PDF kontrak${surat ? " dan Surat Keterangan Kerja" : ""} dikirim ke ${email}.` };
+        return { pesan: `PDF kontrak${h.ada_surat ? " dan Surat Keterangan Kerja" : ""} dikirim ke ${h.email}.` };
       }
       case "hapus": {
         // Membatalkan persetujuan (mis. salah data): staf bisa daftar ulang lagi.

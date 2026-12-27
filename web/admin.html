@@ -597,7 +597,7 @@ async function halPegawai(editId) {
     <div class="card"><div class="row-between"><h2>🗂️ Arsip Kontrak Kerja</h2>
       ${(d.kontrak || []).some(k => !k.owner_setuju_at) ? '<button type="button" class="btn small primary" data-k="setujui_semua" data-kid="0">✅ Setujui semua yang menunggu</button>' : ''}</div>
       <p class="muted small">Periode aktif: <b>${e(perK || '-')}</b> · staf sudah tanda tangan ${list.filter(p => kontrakDari(p.id)).length} dari ${list.filter(p => p.aktif).length} staf aktif · disetujui owner ${list.filter(p => (kontrakDari(p.id) || {}).owner_setuju_at).length}.</p>
-      <p class="muted small">Alur: staf klik Setuju (tanda tangan elektronik) → owner klik <b>Setujui</b> di sini (tanda tangan elektronik pemilik masuk ke PDF, dan <b>Surat Keterangan Kerja</b> terbit otomatis) → klik <b>Kirim email</b> untuk mengirim kedua PDF ke email yang didaftarkan staf. Teks kontrak diatur di menu Pengaturan.</p>
+      <p class="muted small">Alur: staf klik Setuju (tanda tangan elektronik) → owner klik <b>Setujui</b> di sini (tanda tangan elektronik pemilik masuk ke PDF, dan <b>Surat Keterangan Kerja</b> terbit otomatis) → kedua PDF <b>terkirim otomatis</b> ke email staf. Tombol <b>Kirim email</b> dipakai bila pengiriman gagal atau perlu diulang. Teks kontrak diatur di menu Pengaturan.</p>
       <div class="table-wrap"><table class="list">
         <thead><tr><th>Nama / email staf</th><th>Staf setuju</th><th>Owner setuju</th><th>Status</th><th></th></tr></thead><tbody>
         ${(d.kontrak || []).map(k => `<tr><td>${e(namaPeg(k.pegawai_id))}<br><small class="muted">${e(k.email)} · ${e(k.periode)}</small></td><td>${jamTampil(k.disetujui_at)}</td><td>${k.owner_setuju_at ? jamTampil(k.owner_setuju_at) : '<span class="muted">Belum</span>'}</td>
@@ -610,9 +610,9 @@ async function halPegawai(editId) {
   root.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
     const a = b.dataset.k, id = +b.dataset.kid;
     if (a === 'hapus' && !confirm(`Batalkan kontrak ${b.dataset.nama}? PDF kontrak dan surat keterangan kerjanya dihapus, dan staf harus daftar ulang lagi.`)) return;
-    if (a === 'setujui' && !confirm(`Setujui kontrak ${b.dataset.nama} sebagai pemilik? Tanda tangan elektronik pemilik akan dibubuhkan pada PDF.\n\n${b.dataset.mulai ? `Surat Keterangan Kerja terbit dengan jabatan ${b.dataset.jabatan} dan tanggal mulai kerja ${b.dataset.mulai}. Pastikan keduanya benar.` : 'Tanggal mulai kerja belum diisi, jadi Surat Keterangan Kerja belum terbit.'}`)) return;
+    if (a === 'setujui' && !confirm(`Setujui kontrak ${b.dataset.nama} sebagai pemilik? Tanda tangan elektronik pemilik akan dibubuhkan pada PDF. PDF langsung dikirim ke email staf.\n\n${b.dataset.mulai ? `Surat Keterangan Kerja terbit dengan jabatan ${b.dataset.jabatan} dan tanggal mulai kerja ${b.dataset.mulai}. Pastikan keduanya benar.` : 'Tanggal mulai kerja belum diisi, jadi Surat Keterangan Kerja belum terbit.'}`)) return;
     if (a === 'surat' && b.dataset.mulai && !confirm(`Terbitkan Surat Keterangan Kerja ${b.dataset.nama} dengan jabatan ${b.dataset.jabatan} dan tanggal mulai kerja ${b.dataset.mulai}? Pastikan keduanya benar.`)) return;
-    if (a === 'setujui_semua' && !confirm('Setujui semua kontrak yang menunggu sebagai pemilik?\n\nSurat Keterangan Kerja terbit dengan jabatan dan tanggal mulai kerja berikut, pastikan benar:\n' + d.kontrak.filter(k => !k.owner_setuju_at).map(k => `• ${namaPeg(k.pegawai_id)}, ${jabatanPeg(k.pegawai_id)}: ${tglMulai(k.pegawai_id) || 'belum diisi (surat belum terbit)'}`).join('\n'))) return;
+    if (a === 'setujui_semua' && !confirm('Setujui semua kontrak yang menunggu sebagai pemilik? PDF langsung dikirim ke email masing-masing staf.\n\nSurat Keterangan Kerja terbit dengan jabatan dan tanggal mulai kerja berikut, pastikan benar:\n' + d.kontrak.filter(k => !k.owner_setuju_at).map(k => `• ${namaPeg(k.pegawai_id)}, ${jabatanPeg(k.pegawai_id)}: ${tglMulai(k.pegawai_id) || 'belum diisi (surat belum terbit)'}`).join('\n'))) return;
     if (a === 'kirim' && !confirm(`Kirim PDF kontrak ke email ${b.dataset.email} (${b.dataset.nama})?`)) return;
     b.disabled = true;
     try {
