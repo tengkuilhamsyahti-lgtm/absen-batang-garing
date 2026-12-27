@@ -451,3 +451,16 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem
 .tanpa-foto{margin-top:.6rem}.tanpa-foto label{margin-bottom:.6rem}
 .tf-info{background:var(--amber-soft);color:#92400e;border-radius:12px;padding:.7rem .85rem;font-size:.85rem;line-height:1.45;margin:0 0 .8rem}
 .flag.tanpa-foto{color:#92400e;background:var(--amber-soft)}
+
+/* Arsip surat */
+.grid3-s{display:grid;grid-template-columns:120px 1fr 1fr;gap:.75rem}
+@media (max-width:640px){.grid3-s{grid-template-columns:1fr 1fr}.grid3-s label:last-child{grid-column:1/-1}}
+.dlg-surat{width:min(640px,calc(94vw - 2.4rem))}
+.dlg-surat textarea{min-height:220px}
+a.chip{text-decoration:none!important}
+#dlgEdit:has(.dlg-surat){max-width:min(680px,94vw);padding:1.1rem 1.2rem}
+.dlg-surat p{font-weight:400}
+.dlg-surat .chips .btn,.dlg-surat .chip{width:auto}
+.no-surat{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:.8rem;white-space:nowrap}
+.act-s{justify-content:flex-end;flex-wrap:nowrap}
+.act-s .btn{padding:.32rem .5rem}
