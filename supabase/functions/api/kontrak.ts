@@ -25,13 +25,19 @@ Pasal 1 - Jabatan dan Tugas
 (1) PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas yang diberikan PIHAK PERTAMA dengan penuh tanggung jawab.
 (2) Sebagai {jabatan}, PIHAK KEDUA wajib melaksanakan tugas utama berikut:
 {tugas_jabatan}
-(3) Selain tugas utama sebagaimana dimaksud pada ayat (2), PIHAK KEDUA juga wajib melaksanakan tugas tambahan berikut:
-a. menjaga kebersihan dan kerapian {tempat}, termasuk area kerja, peralatan, meja pelanggan, dan lingkungan sekitarnya;
-b. menjaga ketertiban, keamanan, dan ketenteraman {tempat} agar pelanggan dan rekan kerja merasa nyaman;
-c. menghitung, mencatat, dan memeriksa stok bahan serta barang secara rutin sesuai jadwal yang ditetapkan PIHAK PERTAMA;
-d. berbelanja bahan dan perlengkapan usaha, termasuk membeli es, sesuai arahan PIHAK PERTAMA, serta menyerahkan nota dan sisa uang belanja kepada PIHAK PERTAMA;
-e. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
-(4) Tugas tambahan sebagaimana dimaksud pada ayat (3) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak atas upah tambahan, kecuali ditentukan lain oleh PIHAK PERTAMA.
+(3) Kebersihan {tempat} adalah tanggung jawab bersama. Apa pun jabatannya, PIHAK KEDUA wajib melaksanakan tugas kebersihan berikut:
+a. menyapu dan mengepel lantai serta membersihkan meja, kursi, dan area pelanggan;
+b. membuang sampah setiap akhir shift atau setiap kali tempat sampah penuh, serta menjaga tempat sampah tetap bersih;
+c. mencuci dan merapikan peralatan makan, peralatan minum, dan peralatan kerja yang telah digunakan;
+d. membersihkan area bar, dapur, wastafel, dan toilet;
+e. menjaga kebersihan halaman dan lingkungan sekitar {tempat};
+f. melaksanakan pekerjaan kebersihan lainnya sesuai jadwal atau arahan PIHAK PERTAMA.
+(4) Selain tugas sebagaimana dimaksud pada ayat (2) dan ayat (3), PIHAK KEDUA juga wajib melaksanakan tugas tambahan berikut:
+a. menjaga ketertiban, keamanan, dan ketenteraman {tempat} agar pelanggan dan rekan kerja merasa nyaman;
+b. menghitung, mencatat, dan memeriksa stok bahan serta barang secara rutin sesuai jadwal yang ditetapkan PIHAK PERTAMA;
+c. berbelanja bahan dan perlengkapan usaha, termasuk membeli es, sesuai arahan PIHAK PERTAMA, serta menyerahkan nota dan sisa uang belanja kepada PIHAK PERTAMA;
+d. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
+(5) Tugas kebersihan dan tugas tambahan sebagaimana dimaksud pada ayat (3) dan ayat (4) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak atas upah tambahan, kecuali ditentukan lain oleh PIHAK PERTAMA.
 
 Pasal 2 - Jangka Waktu dan Perpanjangan
 (1) Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}.
@@ -157,7 +163,7 @@ export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu wajib
 4. Tidak masuk kerja tanpa keterangan dicatat sebagai alpa dan dapat dikenai sanksi.
 5. Cuti paling banyak {jatah_libur} hari per bulan dan diajukan melalui aplikasi pada hari yang bersangkutan. Cuti yang tidak diambil diganti dengan bonus dari pemilik.
 6. Izin sakit hanya dapat diberikan secara langsung oleh pemilik.
-7. Menjaga kebersihan, kerapian, dan kenyamanan area kerja dan area pelanggan.
+7. Semua staf, apa pun jabatannya, wajib menjaga kebersihan dan kerapian {tempat}, termasuk membuang sampah, menyapu, mengepel, mencuci peralatan, serta membersihkan area kerja dan area pelanggan.
 8. Bersikap sopan dan ramah kepada pelanggan dan rekan kerja.
 9. Tidak menggunakan HP untuk keperluan pribadi saat melayani pelanggan, kecuali keadaan darurat.
 10. Dilarang mengambil, memakai, atau membawa pulang barang dan bahan milik usaha tanpa izin.
