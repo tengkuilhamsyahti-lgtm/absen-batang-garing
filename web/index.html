@@ -99,6 +99,20 @@ function pasangJabatan() {
   const atur = () => JABATAN.forEach((j, i) => { const c = document.querySelector(`[name=rangkap_${i}]`); c.disabled = j === s.value; if (c.disabled) c.checked = false; c.closest('label').hidden = c.disabled; });
   s.addEventListener('change', atur); atur();
 }
+// Mulai bekerja: staf memilih bulan dan tahun, disimpan sebagai tanggal 1 bulan itu. Admin bisa mengisi tanggal pastinya di panel.
+function isianMulai(v) {
+  if (v.mulai_dikunci) return `<label>Mulai bekerja di ${e(BG.C.NAMA)} sejak<input type="date" value="${e(v.tgl_mulai_kerja)}" disabled></label>
+    <p class="muted small" style="margin-top:-.4rem">Tanggal ini sudah dipastikan pemilik. Jika salah, hubungi admin.</p>`;
+  const [th, bl] = String(v.tgl_mulai_kerja || '').split('-'), kini = new Date(), akhir = kini.getFullYear() + (kini.getMonth() === 11 ? 1 : 0);
+  const tahun = Array.from({ length: 15 }, (_, i) => String(akhir - i));
+  if (th && !tahun.includes(th)) tahun.push(th);
+  return `<span class="lbl-text">Mulai bekerja di ${e(BG.C.NAMA)} sejak</span>
+    <div class="grid2">
+      <label>Bulan<select name="mulai_bulan" required><option value="">Pilih…</option>${Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map(m => `<option value="${m}" ${m === bl ? 'selected' : ''}>${BULAN[+m]}</option>`).join('')}</select></label>
+      <label>Tahun<select name="mulai_tahun" required><option value="">Pilih…</option>${tahun.map(t => `<option ${t === th ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    </div>
+    <p class="muted small" style="margin-top:-.4rem">Pilih bulan dan tahun pertama kali kamu bekerja, walaupun sebelum tahun ini. Isian ini diperiksa pemilik dan dipakai untuk menghitung masa kerja di Surat Keterangan Kerja.</p>`;
+}
 function isianDataDiri(v = {}, adaKtp = false) {
   return `
     <label>NIK (16 angka sesuai KTP)<input name="nik" required inputmode="numeric" autocomplete="off" maxlength="20" placeholder="1207xxxxxxxxxxxx" value="${e(v.nik)}"></label>
@@ -115,8 +129,7 @@ function isianDataDiri(v = {}, adaKtp = false) {
     <datalist id="dlBank">${BANK.map(b => `<option value="${b}">`).join('')}</datalist>
     <p class="muted small" style="margin-top:-.4rem">Rekening atas nama sendiri, untuk pembayaran gaji.</p>
     ${isianJabatan(v)}
-    <label>Mulai bekerja di ${e(BG.C.NAMA)} sejak<input name="tgl_mulai_kerja" type="date" ${v.mulai_dikunci ? 'disabled' : 'required'} min="2000-01-01" max="2100-12-31" value="${e(v.tgl_mulai_kerja)}"></label>
-    <p class="muted small" style="margin-top:-.4rem">${v.mulai_dikunci ? 'Tanggal ini sudah dipastikan pemilik. Jika salah, hubungi admin.' : 'Isi tanggal pertama kali kamu bekerja, walaupun sebelum tahun ini. Tanggal ini diperiksa pemilik dan dicantumkan di Surat Keterangan Kerja.'}</p>
+    ${isianMulai(v)}
     <span class="lbl-text">Foto KTP</span>
     <div class="ktp-box"><img id="imgKtp" alt="Foto KTP" hidden>
       <div class="ktp-msg" id="msgKtp">${adaKtp ? '✓ Foto KTP sudah tersimpan. Ambil ulang hanya jika ingin mengganti.' : 'Foto KTP asli, seluruh kartu terlihat dan tulisannya terbaca jelas.'}</div></div>
@@ -147,7 +160,7 @@ function pasangKtp() {
     src.src = URL.createObjectURL(file);
   });
 }
-const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null, tgl_mulai_kerja: fd.tgl_mulai_kerja || '', jabatan_utama: fd.jabatan_utama, jabatan_rangkap: JABATAN.filter((j, i) => fd['rangkap_' + i]) });
+const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null, tgl_mulai_kerja: fd.mulai_tahun && fd.mulai_bulan ? `${fd.mulai_tahun}-${fd.mulai_bulan}-01` : '', jabatan_utama: fd.jabatan_utama, jabatan_rangkap: JABATAN.filter((j, i) => fd['rangkap_' + i]) });
 function cekDataDiri(v, wajibKtp) {
   if (v.nik.length !== 16) return 'NIK harus 16 angka. Periksa lagi sesuai KTP.';
   if (v.tempat_lahir.length < 2) return 'Isi tempat lahir sesuai KTP.';
