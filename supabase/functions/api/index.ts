@@ -2,7 +2,7 @@
 // Tabel hanya bisa diakses lewat fungsi ini (RLS aktif tanpa policy; fungsi memakai service role).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { KONTRAK_DEFAULT, PERATURAN_DEFAULT, buatPdfKontrak, hariTglPanjang, isiTemplate, tglPanjang } from "./kontrak.ts";
+import { KONTRAK_DEFAULT, PERATURAN_DEFAULT, buatPdfKontrak, hariTglPanjang, isiTemplate, tglPanjang, tugasJabatan } from "./kontrak.ts";
 import { type DataSurat, buatPdfSurat, nomorSurat } from "./surat.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -249,7 +249,7 @@ function nilaiKontrak(p: any, s: Record<string, string>, tgl: string, baru = fal
     tanggal: hariTglPanjang(tgl), tempat, alamat_usaha: alamatUsaha(s) || "-", pemilik: s.kontrak_pemilik || "Pemilik " + tempat, periode: periodeKontrak(s),
     nama: p.nama, id_staf: p.id_staf || "(diberikan setelah kontrak disetujui)", nik: p.nik,
     ttl: `${p.tempat_lahir || "-"}, ${tglPanjang(p.tgl_lahir || "")}`, jenis_kelamin: p.jenis_kelamin === "L" ? "Laki-laki" : p.jenis_kelamin === "P" ? "Perempuan" : "-", alamat: p.alamat, no_hp: p.no_hp, email: p.email, bank: p.nama_bank, rekening: p.no_rekening,
-    jabatan: p.jabatan || "Staf", gaji: p.gaji || "sesuai kesepakatan dengan PIHAK PERTAMA",
+    jabatan: p.jabatan || "Staf", tugas_jabatan: tugasJabatan(p.jabatan || ""), gaji: p.gaji || "sesuai kesepakatan dengan PIHAK PERTAMA",
     mulai: tglPanjang(mulai), selesai: tglPanjang(selesai),
     shift_siang: `${sh.Siang[0]}–${sh.Siang[1]}`, shift_malam: `${sh.Malam[0]}–${sh.Malam[1]}`,
     jatah_libur: String(+(s.jatah_libur || 2)), toleransi: String(+(s.toleransi_menit || 0)),

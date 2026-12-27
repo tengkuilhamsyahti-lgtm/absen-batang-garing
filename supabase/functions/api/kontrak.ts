@@ -23,13 +23,15 @@ Kedua belah pihak sepakat untuk mengikatkan diri dalam Perjanjian Kerja dengan k
 
 Pasal 1 - Jabatan dan Tugas
 (1) PIHAK KEDUA bekerja di {tempat} sebagai {jabatan} dan wajib melaksanakan tugas yang diberikan PIHAK PERTAMA dengan penuh tanggung jawab.
-(2) Selain tugas utama sesuai jabatannya, PIHAK KEDUA juga wajib melaksanakan tugas tambahan berikut:
+(2) Sebagai {jabatan}, PIHAK KEDUA wajib melaksanakan tugas utama berikut:
+{tugas_jabatan}
+(3) Selain tugas utama sebagaimana dimaksud pada ayat (2), PIHAK KEDUA juga wajib melaksanakan tugas tambahan berikut:
 a. menjaga kebersihan dan kerapian {tempat}, termasuk area kerja, peralatan, meja pelanggan, dan lingkungan sekitarnya;
 b. menjaga ketertiban, keamanan, dan ketenteraman {tempat} agar pelanggan dan rekan kerja merasa nyaman;
 c. menghitung, mencatat, dan memeriksa stok bahan serta barang secara rutin sesuai jadwal yang ditetapkan PIHAK PERTAMA;
 d. berbelanja bahan dan perlengkapan usaha, termasuk membeli es, sesuai arahan PIHAK PERTAMA, serta menyerahkan nota dan sisa uang belanja kepada PIHAK PERTAMA;
 e. segera melaporkan kepada PIHAK PERTAMA apabila terjadi kendala, kerusakan, kekurangan stok, keluhan pelanggan, atau kejadian lain yang mengganggu operasional.
-(3) Tugas tambahan sebagaimana dimaksud pada ayat (2) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak atas upah tambahan, kecuali ditentukan lain oleh PIHAK PERTAMA.
+(4) Tugas tambahan sebagaimana dimaksud pada ayat (3) merupakan bagian dari pekerjaan PIHAK KEDUA dan tidak menimbulkan hak atas upah tambahan, kecuali ditentukan lain oleh PIHAK PERTAMA.
 
 Pasal 2 - Jangka Waktu dan Perpanjangan
 (1) Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}.
@@ -116,6 +118,38 @@ Pasal 13 - Penyelesaian Perselisihan dan Penutup
 (1) Hal-hal yang belum diatur dalam perjanjian ini, serta setiap perselisihan yang timbul antara kedua belah pihak, diselesaikan secara musyawarah untuk mufakat.
 (2) PIHAK KEDUA menyatakan bahwa data diri sebagaimana tercantum di atas adalah benar dan sesuai dengan KTP.
 (3) Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
+
+// Tugas utama menurut jabatan. Staf yang merangkap mendapat gabungan tugas dari semua jabatannya.
+const TUGAS: [RegExp, string[]][] = [
+  [/barista/i, [
+    "meracik dan menyajikan kopi serta minuman lain sesuai resep dan standar yang ditetapkan PIHAK PERTAMA",
+    "menjaga mutu, rasa, dan tampilan minuman serta memastikan minuman sesuai dengan pesanan pelanggan",
+    "mengoperasikan, membersihkan, dan merawat mesin kopi, penggiling kopi, dan peralatan bar lainnya",
+    "memeriksa kelayakan dan masa pakai bahan minuman serta menyimpannya dengan benar",
+  ]],
+  [/kasir|penyaji/i, [
+    "menyambut dan melayani pelanggan dengan ramah serta mencatat pesanan dengan benar",
+    "menerima pembayaran tunai dan nontunai serta mencatat setiap transaksi pada sistem kasir",
+    "mengantarkan pesanan kepada pelanggan dan membereskan meja setelah digunakan",
+    "mencocokkan uang kas dengan catatan penjualan pada setiap akhir shift sebagaimana diatur dalam Pasal 10 ayat (3)",
+  ]],
+  [/juru masak|koki|dapur/i, [
+    "menyiapkan dan memasak makanan sesuai menu, resep, dan standar yang ditetapkan PIHAK PERTAMA",
+    "menjaga mutu, rasa, kematangan, porsi, dan kebersihan makanan yang disajikan",
+    "menjaga kebersihan dapur dan peralatan masak serta menggunakan kompor, gas, dan peralatan listrik dengan aman",
+    "memeriksa kelayakan dan masa pakai bahan makanan serta menyimpannya dengan benar",
+  ]],
+  [/keuangan|pembukuan|akunt/i, [
+    "mencatat setiap pemasukan dan pengeluaran usaha secara benar dan lengkap serta menyimpan buktinya",
+    "menyusun dan menyerahkan laporan keuangan secara berkala kepada PIHAK PERTAMA",
+    "menjaga kerahasiaan seluruh data keuangan usaha",
+  ]],
+];
+export function tugasJabatan(jabatan: string): string {
+  const t = TUGAS.filter(([pola]) => pola.test(jabatan)).flatMap(([, isi]) => isi);
+  if (!t.length) t.push("melaksanakan seluruh pekerjaan yang berkaitan dengan jabatannya dengan baik dan tepat waktu", "mengikuti pembagian kerja dan arahan yang ditetapkan PIHAK PERTAMA");
+  return t.map((x, i) => `${String.fromCharCode(97 + i)}. ${x}${i === t.length - 1 ? "." : ";"}`).join("\n");
+}
 
 export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu wajib mengisi absensi yang disediakan pengelola, baik melalui aplikasi (absen masuk dengan selfie di lokasi) maupun secara manual. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
 2. Pada hari Sabtu, semua staf masuk 2 shift (siang dan malam), kecuali diizinkan oleh pemilik.
