@@ -78,10 +78,15 @@ Pasal 7 - Kekayaan Intelektual
 Pasal 8 - Izin Sakit
 Izin tidak masuk kerja karena sakit hanya dapat diberikan secara langsung oleh PIHAK PERTAMA.
 
-Pasal 9 - Evaluasi Kondisi Usaha
+Pasal 9 - Evaluasi Kondisi Usaha dan Keadaan Kahar
 (1) Apabila selama 3 (tiga) bulan berturut-turut {tempat} tidak dapat memenuhi kebutuhan dasar operasional usahanya, PIHAK PERTAMA berhak melakukan evaluasi terhadap kebutuhan dan jumlah staf.
 (2) PIHAK KEDUA bersedia dievaluasi dan menerima hasil evaluasi tersebut, termasuk diistirahatkan (dirumahkan) untuk sementara waktu sampai kondisi usaha kembali membaik.
 (3) PIHAK PERTAMA memberitahukan hasil evaluasi kepada PIHAK KEDUA secara langsung paling lambat 7 (tujuh) hari sebelum hasil evaluasi tersebut berlaku. Hak PIHAK KEDUA selama diistirahatkan diatur berdasarkan kesepakatan kedua belah pihak.
+(4) Keadaan kahar (force majeure) adalah kejadian di luar kemampuan dan kendali kedua belah pihak, antara lain gempa bumi, banjir, tanah longsor, kebakaran, angin puting beliung, wabah penyakit, atau bencana lain yang menyebabkan kerusakan pada tempat usaha atau menghentikan kegiatan usaha {tempat}.
+(5) Kewajiban yang tidak dapat dilaksanakan oleh salah satu pihak karena keadaan kahar tidak dianggap sebagai pelanggaran perjanjian ini.
+(6) Selama kegiatan usaha terhenti atau terganggu akibat keadaan kahar, PIHAK KEDUA bersedia untuk sementara waktu tidak menerima upah atau menerima upah yang dibayarkan sebagian, sesuai dengan kemampuan usaha dan kesepakatan dengan PIHAK PERTAMA.
+(7) Setelah keadaan kahar berakhir, PIHAK KEDUA bersedia membantu memulihkan tempat usaha, antara lain membersihkan, merapikan, dan menata kembali area kerja serta peralatan, sesuai dengan arahan PIHAK PERTAMA. Atas pekerjaan pemulihan tersebut, PIHAK KEDUA menerima upah sesuai dengan kesepakatan kedua belah pihak.
+(8) PIHAK PERTAMA memberitahukan kepada PIHAK KEDUA secara langsung mengenai terjadinya keadaan kahar, perkiraan lamanya kegiatan usaha terhenti, dan waktu dimulainya kembali kegiatan usaha.
 
 Pasal 10 - Tanggung Jawab atas Barang dan Kas
 (1) PIHAK KEDUA wajib menjaga dan menggunakan peralatan, perlengkapan, bahan, dan barang milik {tempat} dengan baik dan hanya untuk keperluan usaha.
