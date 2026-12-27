@@ -98,6 +98,8 @@ function isianDataDiri(v = {}, adaKtp = false) {
     </div>
     <datalist id="dlBank">${BANK.map(b => `<option value="${b}">`).join('')}</datalist>
     <p class="muted small" style="margin-top:-.4rem">Rekening atas nama sendiri, untuk pembayaran gaji.</p>
+    <label>Mulai bekerja di ${e(BG.C.NAMA)} sejak<input name="tgl_mulai_kerja" type="date" ${v.mulai_dikunci ? 'disabled' : 'required'} min="2000-01-01" max="2100-12-31" value="${e(v.tgl_mulai_kerja)}"></label>
+    <p class="muted small" style="margin-top:-.4rem">${v.mulai_dikunci ? 'Tanggal ini sudah dipastikan pemilik. Jika salah, hubungi admin.' : 'Isi tanggal pertama kali kamu bekerja, walaupun sebelum tahun ini. Tanggal ini diperiksa pemilik dan dicantumkan di Surat Keterangan Kerja.'}</p>
     <span class="lbl-text">Foto KTP</span>
     <div class="ktp-box"><img id="imgKtp" alt="Foto KTP" hidden>
       <div class="ktp-msg" id="msgKtp">${adaKtp ? '✓ Foto KTP sudah tersimpan. Ambil ulang hanya jika ingin mengganti.' : 'Foto KTP asli, seluruh kartu terlihat dan tulisannya terbaca jelas.'}</div></div>
@@ -127,7 +129,7 @@ function pasangKtp() {
     src.src = URL.createObjectURL(file);
   });
 }
-const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null });
+const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null, tgl_mulai_kerja: fd.tgl_mulai_kerja || '' });
 function cekDataDiri(v, wajibKtp) {
   if (v.nik.length !== 16) return 'NIK harus 16 angka. Periksa lagi sesuai KTP.';
   if (v.tempat_lahir.length < 2) return 'Isi tempat lahir sesuai KTP.';
@@ -278,7 +280,7 @@ function tampilSelesaiDaftar(r) {
     <div class="done-box" style="margin-bottom:1rem">✓ Pendaftaran ${r.otomatis ? 'berhasil' : 'terkirim'}</div>
     ${r.id_staf ? `<div class="du-step"><span class="ok">1. Data diri</span><span class="ok">2. Kontrak</span><span class="aktif">3. Selesai</span></div>
     <p class="muted" style="margin-bottom:.2rem">Nomor ID Staf Anda</p><div class="kode-besar kode-id">${e(r.id_staf)}</div>
-    <p class="muted small">ID Staf dipakai sebagai pengenal Anda di semua sistem ${e(BG.C.NAMA)} (absensi, penggajian, kasir). Kontrak kerja sudah Anda tanda tangani secara elektronik. Setelah pemilik menyetujui, salinan PDF dikirim ke ${e(r.email || 'email Anda')}.</p>` : ''}
+    <p class="muted small">ID Staf dipakai sebagai pengenal Anda di semua sistem ${e(BG.C.NAMA)} (absensi, penggajian, kasir). Kontrak kerja sudah Anda tanda tangani secara elektronik. Setelah pemilik menyetujui, Surat Keterangan Kerja terbit di halaman absen dan salinan PDF dikirim ke ${e(r.email || 'email Anda')}.</p>` : ''}
     <h2>Kode absen Anda</h2>
     <div class="kode-besar">${e(r.kode)}</div>
     <p class="muted">Simpan atau foto kode ini, ${e(r.nama)}. Untuk masuk cukup ketik 6 angka ini dari HP ini. Lupa kode? Tanyakan ke admin.</p>
@@ -434,7 +436,7 @@ async function tampilKontrak() {
         ${r.id_staf ? `<p class="muted" style="margin-bottom:.2rem">Nomor ID Staf kamu</p><div class="kode-besar kode-id">${e(r.id_staf)}</div>
         <p class="muted small">Simpan nomor ini. ID Staf dipakai sebagai pengenal kamu di semua sistem ${e(BG.C.NAMA)}, seperti absensi, penggajian, dan kasir.</p>` : ''}
         <p>${e(r.pesan)}</p>
-        <p class="muted small">Setelah pemilik ikut menyetujui, salinan kontrak PDF dikirim ke ${e(r.email || 'email kamu')}. Cek juga folder Spam / Promosi.</p>
+        <p class="muted small">Setelah pemilik ikut menyetujui, <b>Surat Keterangan Kerja</b> kamu terbit dan bisa diunduh di halaman absen. Salinan PDF juga dikirim ke ${e(r.email || 'email kamu')}. Cek juga folder Spam / Promosi.</p>
         ${r.id_staf ? '<button class="btn big block" id="btnKartuDU" style="margin-bottom:.6rem">🪪 Download kartu staf (PNG)</button>' : ''}
         <button class="btn primary big block" id="btnSelesaiDU">Kembali ke absen</button>`);
       const bk = document.getElementById('btnKartuDU');
@@ -526,6 +528,10 @@ function renderHome(flash, tipe = 'ok') {
       <div><b>🪪 Kartu Staf</b><span class="muted small">ID ${e(D.pegawai.id_staf)} · simpan kartu berisi ID Staf dan kode absen kamu</span></div>
       <button class="btn small primary" id="btnKartu">Download PNG</button>
     </section>` : ''}
+    ${D.surat ? `<section class="panel kartu-panel">
+      <div><b>📄 Surat Keterangan Kerja</b><span class="muted small">No. ${e(D.surat.nomor)} · bukti kamu bekerja di ${e(BG.C.NAMA)}</span></div>
+      <button class="btn small primary" id="btnSurat">Download PDF</button>
+    </section>` : ''}
     ${D.kontrak && D.kontrak.wajib ? `<section class="panel email-card kontrak-card">
       <h2>📝 Daftar ulang & kontrak kerja ${e(D.kontrak.periode)}</h2>
       <p class="muted small">Semua staf wajib daftar ulang: isi data diri sesuai KTP, baca kontrak dan peraturan kerja, lalu klik Setuju sebagai tanda tangan elektronik. Setelah disetujui pemilik, salinan kontrak (PDF) dikirim ke email kamu.</p>
@@ -553,6 +559,13 @@ function renderHome(flash, tipe = 'ok') {
     ${aksi ? sheetHtml(aksi, a) : ''}
   </main></div>`;
 
+  const bSurat = document.getElementById('btnSurat');
+  if (bSurat) bSurat.onclick = async () => {
+    bSurat.disabled = true;
+    try { location.href = (await api('surat_saya', { token: TOKEN, device: DEV })).url; }
+    catch (err) { if (err.sesi) { keluarSesi(); return tampilLogin(); } toast(err.message, 'err'); }
+    bSurat.disabled = false;
+  };
   const elJam = document.getElementById('jam');
   clearInterval(timerJam);
   const tick = () => { const j = jamStr(); elJam.innerHTML = j.slice(0, 5) + '<small>' + j.slice(5) + '</small>'; };
