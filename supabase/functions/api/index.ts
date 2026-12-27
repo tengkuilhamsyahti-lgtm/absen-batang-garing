@@ -213,6 +213,16 @@ function mulaiDariStaf(b: any, p?: any) {
   if (!t) gagal("Tanggal mulai bekerja tidak valid.");
   return { tgl_mulai_kerja: t, tgl_mulai_oleh: "staf" };
 }
+// Jabatan dipilih staf: satu jabatan utama, boleh merangkap. Disimpan sebagai "Barista merangkap Kasir/Penyaji dan Juru Masak".
+// Jabatan khusus yang ditulis admin (di luar daftar ini) tidak ditimpa pilihan staf.
+const JABATAN = ["Barista", "Kasir/Penyaji", "Juru Masak"];
+const jabatanKhusus = (j?: string | null) => !!j && !JABATAN.includes(j.split(" merangkap ")[0]);
+function jabatanDariStaf(b: any, p?: any) {
+  if (jabatanKhusus(p?.jabatan) || b.jabatan_utama === undefined) return {};
+  if (!JABATAN.includes(b.jabatan_utama)) gagal("Pilih jabatan utama kamu.");
+  const r = JABATAN.filter((j) => j !== b.jabatan_utama && Array.isArray(b.jabatan_rangkap) && b.jabatan_rangkap.includes(j));
+  return { jabatan: b.jabatan_utama + (r.length ? " merangkap " + r.join(" dan ") : "") };
+}
 const simpanKtp = (dataUrl: unknown, pid: number) => simpanJpeg(dataUrl, `ktp/${pid}_${acak(6)}.jpg`, 2 * 1024 * 1024, "dokumen");
 
 // ---------- kontrak kerja digital ----------
@@ -524,7 +534,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const otomatis = s.daftar_otomatis === "1";
     const kode = await kodeBaru();
     const p = await q(db.from("pegawai").insert({
-      nama, no_hp: hp, email, ...dd, ...mulaiDariStaf(b), data_diri_at: new Date().toISOString(), kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: h ? namaPerangkat(c.ua) : null, device_at: h ? new Date().toISOString() : null,
+      nama, no_hp: hp, email, ...dd, ...mulaiDariStaf(b), ...jabatanDariStaf(b), data_diri_at: new Date().toISOString(), kode, aktif: otomatis, pending: !otomatis, device_hash: h, device_info: h ? namaPerangkat(c.ua) : null, device_at: h ? new Date().toISOString() : null,
       wajah, wajah_at: wajah ? new Date().toISOString() : null,
     }).select().single());
     const ktp = await simpanKtp(b.foto_ktp, p.id).catch(() => null);
@@ -598,7 +608,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     if (!/^(\+62|62|0)8\d{7,12}$/.test(hp)) gagal("Nomor HP/WhatsApp tidak valid. Contoh: 081234567890");
     const baruKtp = /^data:image\/jpeg;base64,/.test(String(b.foto_ktp ?? ""));
     const dd = await bacaDataDiri(b, p.id, !!p.foto_ktp);
-    const upd: Record<string, unknown> = { email, no_hp: hp, ...dd, ...mulaiDariStaf(b, p), data_diri_at: new Date().toISOString() };
+    const upd: Record<string, unknown> = { email, no_hp: hp, ...dd, ...mulaiDariStaf(b, p), ...jabatanDariStaf(b, p), data_diri_at: new Date().toISOString() };
     if (b.nama !== undefined) {
       const nama = teks(b.nama, 80);
       if (nama.length < 3) gagal("Isi nama lengkap sesuai KTP.");
@@ -617,7 +627,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
   // Data diri pegawai sendiri (untuk mengisi ulang formulir daftar ulang).
   async data_diri_saya(b, c) {
     const p = await pegawaiDariSesi(b, c.ua);
-    return { nama: p.nama, id_staf: p.id_staf || "", email: p.email || "", no_hp: p.no_hp || "", nik: p.nik || "", tempat_lahir: p.tempat_lahir || "", tgl_lahir: p.tgl_lahir || "", jenis_kelamin: p.jenis_kelamin || "", alamat: p.alamat || "", nama_bank: p.nama_bank || "", no_rekening: p.no_rekening || "", tgl_mulai_kerja: p.tgl_mulai_kerja || "", mulai_dikunci: p.tgl_mulai_oleh === "admin", ada_ktp: !!p.foto_ktp };
+    return { nama: p.nama, id_staf: p.id_staf || "", email: p.email || "", no_hp: p.no_hp || "", nik: p.nik || "", tempat_lahir: p.tempat_lahir || "", tgl_lahir: p.tgl_lahir || "", jenis_kelamin: p.jenis_kelamin || "", alamat: p.alamat || "", nama_bank: p.nama_bank || "", no_rekening: p.no_rekening || "", tgl_mulai_kerja: p.tgl_mulai_kerja || "", mulai_dikunci: p.tgl_mulai_oleh === "admin", jabatan: p.jabatan || "", jabatan_khusus: jabatanKhusus(p.jabatan), ada_ktp: !!p.foto_ktp };
   },
 
   // Pratinjau kontrak untuk calon staf (tahap kedua pendaftaran), diisi dari data tahap pertama. Belum menyimpan apa pun.
@@ -631,7 +641,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const email = cekEmail(b.email);
     if (!email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
     const dd = await bacaDataDiri(b, null, true);
-    return { wajib: true, ...teksKontrak({ nama, no_hp: hp, email, ...dd }, s, sekarang().tgl, true) };
+    return { wajib: true, ...teksKontrak({ nama, no_hp: hp, email, ...dd, ...jabatanDariStaf(b) }, s, sekarang().tgl, true) };
   },
 
   // Staf mengunduh Surat Keterangan Kerja miliknya sendiri.
