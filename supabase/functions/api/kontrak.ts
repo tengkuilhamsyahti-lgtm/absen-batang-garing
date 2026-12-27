@@ -40,7 +40,7 @@ Pasal 3 - Kepatuhan pada Jam Kerja
 (1) Waktu kerja mengikuti jadwal shift yang ditetapkan oleh PIHAK PERTAMA, yaitu Shift Siang pukul {shift_siang} dan Shift Malam pukul {shift_malam}.
 (2) Pada hari Sabtu, PIHAK KEDUA wajib bekerja 2 (dua) shift, yaitu Shift Siang dan Shift Malam, kecuali dalam kondisi tertentu yang diizinkan oleh PIHAK PERTAMA.
 (3) PIHAK KEDUA wajib mematuhi jam kerja, yaitu datang tepat waktu sesuai shift, bekerja penuh selama jam kerja, dan tidak meninggalkan tempat kerja sebelum jam kerja selesai tanpa izin PIHAK PERTAMA.
-(4) Kehadiran dicatat melalui absen masuk pada aplikasi absensi {tempat} di lokasi kerja. Setiap keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
+(4) PIHAK KEDUA wajib mengisi absensi yang disediakan oleh PIHAK PERTAMA, baik berbasis web melalui aplikasi absensi {tempat} di lokasi kerja maupun secara manual. Setiap keterlambatan dan ketidakhadiran tanpa keterangan dicatat dan menjadi bahan penilaian kinerja.
 (5) Perubahan jadwal atau tukar shift hanya dapat dilakukan dengan persetujuan PIHAK PERTAMA.
 (6) Shift pegawai yang sedang mengambil cuti wajib digantikan oleh pegawai lain yang tidak sedang mengambil cuti, sesuai pengaturan PIHAK PERTAMA. PIHAK KEDUA wajib bersedia menggantikan shift rekan kerja yang sedang cuti apabila diminta.
 (7) Apabila PIHAK KEDUA tidak masuk kerja melebihi jatah cuti sebagaimana diatur dalam Pasal 6 ayat (6), shift yang ditinggalkan digantikan oleh pegawai lain, dan upah PIHAK KEDUA untuk jam kerja tersebut dipindahkan kepada pegawai yang menggantikan sesuai dengan jumlah jam kerja yang digantikan.
@@ -117,7 +117,7 @@ Pasal 13 - Penyelesaian Perselisihan dan Penutup
 (2) PIHAK KEDUA menyatakan bahwa data diri sebagaimana tercantum di atas adalah benar dan sesuai dengan KTP.
 (3) Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
 
-export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu absen masuk melalui aplikasi dengan selfie di lokasi. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
+export const PERATURAN_DEFAULT = `1. Datang tepat waktu sesuai shift, lalu wajib mengisi absensi yang disediakan pengelola, baik melalui aplikasi (absen masuk dengan selfie di lokasi) maupun secara manual. Jika kamera bermasalah, gunakan pilihan absen tanpa foto dengan alasan yang benar.
 2. Pada hari Sabtu, semua staf masuk 2 shift (siang dan malam), kecuali diizinkan oleh pemilik.
 3. Keterlambatan lebih dari {toleransi} menit dicatat sebagai terlambat. Keterlambatan yang berulang akan mendapat teguran.
 4. Tidak masuk kerja tanpa keterangan dicatat sebagai alpa dan dapat dikenai sanksi.
