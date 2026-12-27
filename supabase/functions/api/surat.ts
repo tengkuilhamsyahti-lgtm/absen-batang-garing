@@ -87,7 +87,7 @@ export async function buatPdfSurat(d: DataSurat): Promise<Uint8Array> {
 
   // Kop surat
   if (logo) page.drawImage(logo, { x: M, y: y - 44, width: logo.width * 54 / logo.height, height: 54 });
-  page.drawText(bersih(d.tempat.toUpperCase()), { x: M + 68, y: y - 10, size: 17, font: bold, color: maroon });
+  page.drawText(bersih(d.tempat.toUpperCase()), { x: M + 68, y: y - 10, size: 17, font: bold, color: rgb(0, 0, 0) });
   let yA = y - 26;
   for (const ln of bungkus(d.alamatUsaha, reg, 9, LW - 68).slice(0, 2)) { page.drawText(ln, { x: M + 68, y: yA, size: 9, font: reg, color: hitam }); yA -= 12; }
   y -= 56;

@@ -282,7 +282,7 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
     try { const img = await pdf.embedPng(d.logo); const s = 54 / img.height; page.drawImage(img, { x: M, y: yKop - 54, width: img.width * s, height: 54 }); } catch (_) { /* logo opsional */ }
   }
   const xKop = M + 66, lKop = W - M - xKop;
-  page.drawText(bersih(d.tempat.toUpperCase()), { x: xKop, y: yKop - 18, size: 16, font: bold, color: hijau });
+  page.drawText(bersih(d.tempat.toUpperCase()), { x: xKop, y: yKop - 18, size: 16, font: bold, color: rgb(0, 0, 0) });
   let yA = yKop - 33;
   for (const ln of (d.alamatUsaha ? bungkus(d.alamatUsaha, reg, 9, lKop) : []).slice(0, 2)) { page.drawText(ln, { x: xKop, y: yA, size: 9, font: reg, color: hitam }); yA -= 12; }
   page.drawText(bersih("Dokumen kontrak kerja elektronik"), { x: xKop, y: yA, size: 8, font: reg, color: abu });
