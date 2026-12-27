@@ -429,7 +429,7 @@ function htmlKontrak(k, idKembali, teksKembali) {
     <div class="kontrak-baca" id="kBaca">
       <div class="kop-mini"><b>${e(String(k.tempat || '').toUpperCase())}</b>${k.alamat_usaha ? `<span>${e(k.alamat_usaha)}</span>` : ''}</div>
       <h3>${e(k.judul)}</h3>${paragrafKontrak(k.kontrak)}
-      <h3>Peraturan Kerja ${e(k.tempat)}</h3><div class="kontrak-aturan">${e(k.peraturan).replace(/\n/g, '<br>')}</div>
+      <h3>Peraturan Kerja ${e(k.tempat)}</h3><p class="muted small">Dokumen terpisah dari kontrak dan bisa diperbarui pemilik sewaktu-waktu.</p><div class="kontrak-aturan">${e(k.peraturan).replace(/\n/g, '<br>')}</div>
     </div>
     <p class="muted small" id="kGeser">⬇️ Geser sampai bawah untuk melanjutkan.</p>
     <label class="check setuju"><input type="checkbox" id="kSetuju" disabled> <span>Saya sudah membaca, memahami, dan menyetujui kontrak kerja serta peraturan kerja ${e(k.tempat)}, dan data diri saya sesuai KTP.</span></label>

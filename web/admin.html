@@ -711,7 +711,7 @@ async function pasangKontrak(d) {
       <label>Judul dokumen<input id="k_judul" maxlength="80" value="${e(k.judul)}"></label></div>
     <label>Alamat usaha (tampil di kop kontrak)<textarea id="k_alamat" rows="2" maxlength="200" placeholder="Jalan, kelurahan, kecamatan, kota">${e(k.alamat_usaha)}</textarea></label>
     <label>Isi kontrak<textarea id="k_teks" rows="14" class="mono">${e(k.kontrak)}</textarea></label>
-    <label>Peraturan kerja (lampiran)<textarea id="k_aturan" rows="10" class="mono">${e(k.peraturan)}</textarea></label>
+    <label>Peraturan kerja (dokumen terpisah dari kontrak)<textarea id="k_aturan" rows="10" class="mono">${e(k.peraturan)}</textarea></label>
     <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan diisi di menu Pegawai › Ubah. Gaji tidak dicantumkan di kontrak bawaan. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal berlaku (mis. 1 Januari 2027 sampai 31 Desember 2027). Staf baru yang mendaftar setelah tanggal berlaku mendapat kontrak sejak tanggal pendaftarannya.</p>
     <div class="lap-aksi">
       <button type="button" class="btn primary" id="kSimpan">Simpan pengaturan kontrak</button>

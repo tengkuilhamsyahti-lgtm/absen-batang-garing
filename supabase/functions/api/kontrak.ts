@@ -56,7 +56,7 @@ Pasal 3 - Kepatuhan pada Jam Kerja
 (9) Bonus atau kompensasi atas tambahan jam kerja sebagaimana dimaksud pada ayat (8) dihitung dan dibayarkan oleh PIHAK PERTAMA.
 
 Pasal 4 - Kepatuhan pada Aturan Batang Garing
-(1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang menjadi bagian tidak terpisahkan dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan oleh PIHAK PERTAMA di kemudian hari.
+(1) PIHAK KEDUA wajib melaksanakan semua aturan yang berlaku di {tempat}, termasuk Peraturan Kerja yang dibuat dalam dokumen terpisah dari perjanjian ini, serta aturan dan arahan lain yang ditetapkan oleh PIHAK PERTAMA di kemudian hari. PIHAK PERTAMA dapat memperbarui Peraturan Kerja sesuai kebutuhan usaha, dan setiap perubahan berlaku setelah diberitahukan kepada PIHAK KEDUA.
 (2) PIHAK KEDUA wajib menjaga nama baik usaha dan menjaga kerahasiaan resep, harga pokok, data, dan informasi usaha, baik selama maupun setelah masa kerja.
 (3) Selama masa perjanjian, PIHAK KEDUA dilarang bekerja pada, membantu, atau menjalankan usaha lain yang sejenis atau menjadi pesaing {tempat} tanpa izin tertulis dari PIHAK PERTAMA.
 (4) Pelanggaran terhadap aturan tersebut dikenai sanksi sebagaimana diatur dalam Pasal 11.
@@ -348,10 +348,13 @@ export async function buatPdfKontrak(d: DataPdf): Promise<Uint8Array> {
     } else tulisIsi(par);
     y -= 7;
   }
-  // Peraturan kerja
-  butuh(60); y -= 6;
-  tulis("LAMPIRAN - PERATURAN KERJA " + d.tempat.toUpperCase(), { f: bold, size: 12, jarak: 4 });
-  tulisIsi(d.peraturan); y -= 10;
+  // Peraturan Kerja adalah dokumen terpisah karena isinya bisa berubah. Hanya kontrak lama, yang teksnya menyebut
+  // peraturan sebagai bagian tidak terpisahkan dari perjanjian, yang tetap memuatnya sebagai lampiran.
+  if (d.peraturan && d.kontrak.includes("Peraturan Kerja yang menjadi bagian tidak terpisahkan")) {
+    butuh(60); y -= 6;
+    tulis("LAMPIRAN - PERATURAN KERJA " + d.tempat.toUpperCase(), { f: bold, size: 12, jarak: 4 });
+    tulisIsi(d.peraturan); y -= 10;
+  }
   // Tanda tangan elektronik
   butuh(170);
   tulis("Demikian perjanjian ini dibuat dengan sebenar-benarnya dan disetujui oleh kedua belah pihak dalam keadaan sadar, tanpa paksaan dari pihak mana pun.", { jarak: 10 });
