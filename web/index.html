@@ -82,7 +82,7 @@ function tampilLogin(pesan, info) {
 // ---------- Data diri untuk kontrak kerja (NIK, rekening, foto KTP) ----------
 let KTP = '';            // foto KTP (data URL JPEG) yang sudah diambil
 let isiDataDiri = false; // formulir data diri sedang diisi: jangan segarkan halaman
-const BANK = ['BRI', 'BCA', 'Mandiri', 'BNI', 'BSI', 'BTN', 'Bank Sumut', 'CIMB Niaga', 'Danamon', 'Permata', 'SeaBank', 'Bank Jago', 'OCBC', 'Panin'];
+const BANK = ['BRI', 'BCA', 'Mandiri', 'BNI', 'BSI', 'BTN', 'Bank Sumut', 'CIMB Niaga', 'Danamon', 'Permata', 'SeaBank', 'Bank Jago', 'OCBC', 'Panin', 'DANA', 'ShopeePay', 'GoPay', 'OVO', 'LinkAja'];
 const JABATAN = ['Barista', 'Kasir/Penyaji', 'Juru Masak']; // harus sama dengan daftar di server
 // Jabatan utama + rangkap jabatan. Jabatan khusus yang ditulis admin hanya ditampilkan.
 function isianJabatan(v) {
@@ -123,11 +123,11 @@ function isianDataDiri(v = {}, adaKtp = false) {
     <label>Jenis kelamin<select name="jenis_kelamin" required><option value="">Pilih…</option><option value="L" ${v.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select></label>
     <label>Alamat lengkap sesuai KTP<textarea name="alamat" required minlength="8" maxlength="200" rows="2" placeholder="Jalan, RT/RW, desa/kelurahan, kecamatan, kota">${e(v.alamat)}</textarea></label>
     <div class="grid2">
-      <label>Nama bank<input name="nama_bank" required list="dlBank" maxlength="40" placeholder="BRI / BCA / …" value="${e(v.nama_bank)}"></label>
-      <label>No. rekening<input name="no_rekening" required inputmode="numeric" autocomplete="off" maxlength="25" value="${e(v.no_rekening)}"></label>
+      <label>Nama bank / e-wallet<input name="nama_bank" required list="dlBank" maxlength="40" placeholder="BRI / DANA / …" value="${e(v.nama_bank)}"></label>
+      <label>No. rekening / No. HP<input name="no_rekening" required inputmode="numeric" autocomplete="off" maxlength="25" value="${e(v.no_rekening)}"></label>
     </div>
     <datalist id="dlBank">${BANK.map(b => `<option value="${b}">`).join('')}</datalist>
-    <p class="muted small" style="margin-top:-.4rem">Rekening atas nama sendiri, untuk pembayaran gaji.</p>
+    <p class="muted small" style="margin-top:-.4rem">Untuk pembayaran gaji, harus atas nama sendiri. Tidak punya rekening bank? Isi nama e-wallet (DANA, ShopeePay, atau yang lain) dan nomor HP yang terdaftar di sana.</p>
     ${isianJabatan(v)}
     ${isianMulai(v)}
     <span class="lbl-text">Foto KTP</span>
@@ -160,14 +160,14 @@ function pasangKtp() {
     src.src = URL.createObjectURL(file);
   });
 }
-const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.-]/g, ''), foto_ktp: KTP || null, tgl_mulai_kerja: fd.mulai_tahun && fd.mulai_bulan ? `${fd.mulai_tahun}-${fd.mulai_bulan}-01` : '', jabatan_utama: fd.jabatan_utama, jabatan_rangkap: JABATAN.filter((j, i) => fd['rangkap_' + i]) });
+const nilaiDataDiri = fd => ({ nik: String(fd.nik || '').replace(/\D/g, ''), tempat_lahir: String(fd.tempat_lahir || '').trim(), tgl_lahir: fd.tgl_lahir || '', jenis_kelamin: fd.jenis_kelamin || '', sesuai_ktp: !!fd.sesuai_ktp, alamat: String(fd.alamat || '').trim(), nama_bank: fd.nama_bank, no_rekening: String(fd.no_rekening || '').replace(/[\s.+-]/g, ''), foto_ktp: KTP || null, tgl_mulai_kerja: fd.mulai_tahun && fd.mulai_bulan ? `${fd.mulai_tahun}-${fd.mulai_bulan}-01` : '', jabatan_utama: fd.jabatan_utama, jabatan_rangkap: JABATAN.filter((j, i) => fd['rangkap_' + i]) });
 function cekDataDiri(v, wajibKtp) {
   if (v.nik.length !== 16) return 'NIK harus 16 angka. Periksa lagi sesuai KTP.';
   if (v.tempat_lahir.length < 2) return 'Isi tempat lahir sesuai KTP.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.tgl_lahir)) return 'Isi tanggal lahir sesuai KTP.';
   if (!['L', 'P'].includes(v.jenis_kelamin)) return 'Pilih jenis kelamin.';
   if (v.alamat.length < 8) return 'Isi alamat lengkap sesuai KTP.';
-  if (!/^\d{6,20}$/.test(v.no_rekening)) return 'Nomor rekening harus berisi angka saja (6–20 angka).';
+  if (!/^\d{6,20}$/.test(v.no_rekening)) return 'No. rekening / No. HP harus berisi angka saja (6–20 angka).';
   if (wajibKtp && !v.foto_ktp) return 'Ambil foto KTP dulu.';
   if (!v.sesuai_ktp) return 'Centang pernyataan bahwa data sudah sesuai KTP.';
   return '';

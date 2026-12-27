@@ -561,8 +561,8 @@ async function halPegawai(editId) {
               <label>Gaji / upah<input name="gaji" maxlength="80" value="${e(ed.gaji)}" placeholder="Rp2.500.000 per bulan"></label></div>
             <label>Mulai bekerja sejak<input name="tgl_mulai_kerja" type="date" min="2000-01-01" max="2100-12-31" value="${e(ed.tgl_mulai_kerja)}"></label>
             <p class="muted small" style="margin-top:-.4rem">Dipakai di Surat Keterangan Kerja. ${!ed.tgl_mulai_kerja ? 'Belum diisi.' : ed.tgl_mulai_oleh === 'admin' ? 'Sudah dipastikan admin.' : 'Diisi staf, mohon diperiksa.'}</p>
-            <div class="grid2"><label>Nama bank<input name="nama_bank" maxlength="40" value="${e(ed.nama_bank)}"></label>
-              <label>No. rekening<input name="no_rekening" inputmode="numeric" maxlength="25" value="${e(ed.no_rekening)}"></label></div>
+            <div class="grid2"><label>Nama bank / dompet digital<input name="nama_bank" maxlength="40" value="${e(ed.nama_bank)}"></label>
+              <label>No. rekening / No. HP<input name="no_rekening" inputmode="numeric" maxlength="25" value="${e(ed.no_rekening)}"></label></div>
             ${ed.foto_ktp ? `<button type="button" class="btn small" data-ktp="${ed.id}" data-nama="${e(ed.nama)}">🪪 Lihat foto KTP</button>` : '<p class="muted small">Belum ada foto KTP. Pegawai mengunggahnya dari halaman absen.</p>'}
             ${ed.data_diri_at ? `<p class="muted small">Diisi pegawai: ${tglTampil(ed.data_diri_at)}</p>` : ''}
           </fieldset>
@@ -637,7 +637,7 @@ async function halPegawai(editId) {
     this.disabled = true;
     try {
       await muatSkrip('vendor/xlsx.full.min.js');
-      const rows = [['No', 'ID Staf', 'Nama', 'NIK', 'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Alamat', 'No. HP / WA', 'Email', 'Jabatan', 'Gaji', 'Nama Bank', 'No. Rekening', 'Foto KTP', 'Status', 'Terdaftar', 'Data diisi', 'Kontrak ' + perK, 'Mulai kerja']];
+      const rows = [['No', 'ID Staf', 'Nama', 'NIK', 'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Alamat', 'No. HP / WA', 'Email', 'Jabatan', 'Gaji', 'Nama Bank / Dompet Digital', 'No. Rekening / No. HP', 'Foto KTP', 'Status', 'Terdaftar', 'Data diisi', 'Kontrak ' + perK, 'Mulai kerja']];
       list.forEach((p, i) => { const k = kontrakDari(p.id); rows.push([i + 1, p.id_staf || '', p.nama, p.nik || '', p.tempat_lahir || '', p.tgl_lahir || '', p.jenis_kelamin === 'L' ? 'Laki-laki' : p.jenis_kelamin === 'P' ? 'Perempuan' : '', p.alamat || '', p.no_hp || '', p.email || '', p.jabatan || '', p.gaji || '', p.nama_bank || '', p.no_rekening || '', p.foto_ktp ? 'Ada' : 'Belum', p.aktif ? 'Aktif' : 'Nonaktif', tglTampil(p.created_at), tglTampil(p.data_diri_at), k ? (k.owner_setuju_at ? 'Lengkap ' + tglTampil(k.owner_setuju_at) : 'Menunggu owner') : 'Belum', p.tgl_mulai_kerja || '']); });
       const ws = XLSX.utils.aoa_to_sheet(rows);
       ws['!cols'] = [4, 11, 28, 20, 36, 16, 28, 14, 20, 14, 20, 9, 9, 12, 12, 20].map(w => ({ wch: w }));

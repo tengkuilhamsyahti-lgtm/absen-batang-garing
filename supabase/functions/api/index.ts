@@ -181,7 +181,7 @@ const cekEmail = (v: unknown) => {
 };
 // ---------- data diri (dasar kontrak kerja) ----------
 const cekNik = (v: unknown) => { const x = String(v ?? "").replace(/\D/g, ""); return x.length === 16 ? x : null; };
-const cekRekening = (v: unknown) => { const x = String(v ?? "").replace(/[\s.-]/g, ""); return /^\d{6,20}$/.test(x) ? x : null; };
+const cekRekening = (v: unknown) => { const x = String(v ?? "").replace(/[\s.+-]/g, ""); return /^\d{6,20}$/.test(x) ? x : null; };
 const dataLengkap = (p: any) => !!(p.nik && p.tempat_lahir && p.tgl_lahir && p.jenis_kelamin && p.alamat && p.nama_bank && p.no_rekening && p.foto_ktp && p.email && p.no_hp);
 // Validasi data diri dari pegawai. Foto KTP wajib bila belum pernah diunggah.
 async function bacaDataDiri(b: any, pid: number | null, adaKtp: boolean) {
@@ -198,9 +198,9 @@ async function bacaDataDiri(b: any, pid: number | null, adaKtp: boolean) {
   const alamat = teks(b.alamat, 200);
   if (alamat.length < 8) gagal("Isi alamat lengkap sesuai KTP.");
   const nama_bank = teks(b.nama_bank, 40);
-  if (nama_bank.length < 2) gagal("Isi nama bank rekening Anda (contoh: BRI, BCA, Mandiri).");
+  if (nama_bank.length < 2) gagal("Isi nama bank atau dompet digital Anda (contoh: BRI, BCA, DANA, ShopeePay).");
   const no_rekening = cekRekening(b.no_rekening);
-  if (!no_rekening) gagal("Nomor rekening tidak valid (6–20 angka).");
+  if (!no_rekening) gagal("No. rekening / No. HP tidak valid (6–20 angka).");
   if (!adaKtp && !/^data:image\/jpeg;base64,/.test(String(b.foto_ktp ?? ""))) gagal("Foto KTP belum diambil.");
   if (b.sesuai_ktp !== true) gagal("Centang pernyataan bahwa data diri sudah sesuai KTP.");
   return { nik, tempat_lahir, tgl_lahir, jenis_kelamin, alamat, nama_bank, no_rekening };
@@ -879,7 +879,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         if (String(b.nik ?? "").trim() && !nik) gagal("NIK harus 16 angka.");
         if (nik) { const dup = await q(db.from("pegawai").select("id").eq("nik", nik).neq("id", id).limit(1)); if (dup.length) gagal("NIK ini sudah dipakai pegawai lain."); }
         const rek = String(b.no_rekening ?? "").trim() ? cekRekening(b.no_rekening) : null;
-        if (String(b.no_rekening ?? "").trim() && !rek) gagal("Nomor rekening tidak valid (6–20 angka).");
+        if (String(b.no_rekening ?? "").trim() && !rek) gagal("No. rekening / No. HP tidak valid (6–20 angka).");
         const mk = String(b.tgl_mulai_kerja ?? "").trim();
         if (mk && !cekTglMulai(mk)) gagal("Tanggal mulai bekerja tidak valid.");
         const mulai = b.tgl_mulai_kerja === undefined ? {} : { tgl_mulai_kerja: mk || null, tgl_mulai_oleh: mk ? "admin" : null };

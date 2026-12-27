@@ -16,7 +16,7 @@ export const KONTRAK_DEFAULT = `Pada hari ini, {tanggal}, yang bertanda tangan d
    Alamat: {alamat}
    No. HP: {no_hp}
    Email: {email}
-   Rekening Gaji: Bank {bank}, No. {rekening}, a.n. {nama}
+   Rekening Gaji: {bank}, No. {rekening}, a.n. {nama}
    selanjutnya disebut PIHAK KEDUA.
 
 Kedua belah pihak sepakat untuk mengikatkan diri dalam Perjanjian Kerja dengan ketentuan sebagai berikut:
@@ -61,7 +61,7 @@ Pasal 5 - Bekerja Sepenuh Hati dan Profesional
 
 Pasal 6 - Hak PIHAK KEDUA
 (1) PIHAK KEDUA berhak menerima hak sesuai dengan kesepakatan yang dibuat bersama PIHAK PERTAMA.
-(2) Besaran upah PIHAK KEDUA ditetapkan tersendiri berdasarkan kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening atas nama PIHAK KEDUA di Bank {bank} dengan nomor rekening {rekening}.
+(2) Besaran upah PIHAK KEDUA ditetapkan tersendiri berdasarkan kesepakatan dengan PIHAK PERTAMA, bersifat rahasia, dan dibayarkan melalui transfer ke rekening bank atau akun dompet digital atas nama PIHAK KEDUA, yaitu {bank} dengan nomor {rekening}, yang selanjutnya disebut rekening.
 (3) Upah dibayarkan setiap bulan pada tanggal 1 (satu) untuk masa kerja bulan sebelumnya. Apabila tanggal tersebut jatuh pada hari libur, pembayaran dilakukan pada hari kerja berikutnya.
 (4) PIHAK KEDUA wajib memberitahukan setiap perubahan rekening kepada PIHAK PERTAMA paling lambat 7 (tujuh) hari sebelum tanggal pembayaran upah. Selama belum ada pemberitahuan, pembayaran tetap dilakukan ke rekening sebagaimana tercantum pada ayat (2).
 (5) Pembayaran yang telah ditransfer ke rekening sebagaimana dimaksud pada ayat (2), atau ke rekening terakhir yang diberitahukan oleh PIHAK KEDUA, dianggap sah dan telah diterima. PIHAK PERTAMA tidak bertanggung jawab atas kegagalan, keterlambatan, atau kesalahan penerimaan pembayaran yang disebabkan oleh rekening tidak aktif, ditutup, diblokir, akun hilang atau diambil alih pihak lain, kesalahan data rekening, maupun perubahan rekening yang tidak diberitahukan oleh PIHAK KEDUA.
