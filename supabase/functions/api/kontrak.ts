@@ -125,7 +125,7 @@ Pasal 12 - Berakhirnya Perjanjian dan Pengunduran Diri
 Pasal 13 - Penyelesaian Perselisihan dan Penutup
 (1) Hal-hal yang belum diatur dalam perjanjian ini, serta setiap perselisihan yang timbul antara kedua belah pihak, diselesaikan secara musyawarah untuk mufakat.
 (2) PIHAK KEDUA menyatakan bahwa data diri sebagaimana tercantum di atas adalah benar dan sesuai dengan KTP.
-(3) Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat} dan berlaku sejak disetujui oleh kedua belah pihak.`;
+(3) Perjanjian ini ditandatangani secara elektronik oleh kedua belah pihak melalui sistem {tempat}, mengikat setelah disetujui oleh kedua belah pihak, dan berlaku selama jangka waktu sebagaimana diatur dalam Pasal 2.`;
 
 // Tugas utama menurut jabatan. Staf yang merangkap mendapat gabungan tugas dari semua jabatannya.
 const TUGAS: [RegExp, string[]][] = [
