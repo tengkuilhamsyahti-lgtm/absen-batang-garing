@@ -43,6 +43,7 @@ Pasal 2 - Jangka Waktu dan Perpanjangan
 (1) Perjanjian ini berlaku selama 1 (satu) tahun, terhitung sejak {mulai} sampai dengan {selesai}.
 (2) Paling lambat 30 (tiga puluh) hari sebelum perjanjian berakhir, PIHAK PERTAMA melakukan evaluasi kinerja PIHAK KEDUA, antara lain kehadiran, kedisiplinan, sikap, dan hasil kerja.
 (3) Perjanjian dapat diperpanjang berdasarkan hasil evaluasi sebagaimana dimaksud pada ayat (2) dan atas kesepakatan kedua belah pihak.
+(4) Sebelum perjanjian ini dibuat, PIHAK KEDUA telah bekerja di {tempat} sejak {mulai_kerja_lama}. Perjanjian ini merupakan perjanjian kerja tertulis pertama antara kedua belah pihak. Masa kerja PIHAK KEDUA sebelum perjanjian ini tetap diakui, sedangkan hak dan kewajiban yang diatur dalam perjanjian ini berlaku mulai {mulai}.
 
 Pasal 3 - Kepatuhan pada Jam Kerja
 (1) Waktu kerja mengikuti jadwal shift yang ditetapkan oleh PIHAK PERTAMA, yaitu Shift Siang pukul {shift_siang} dan Shift Malam pukul {shift_malam}.

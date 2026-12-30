@@ -36,7 +36,7 @@ export function isiSurat(d: DataSurat): string[] {
   }
   const aktif = `adalah benar karyawan ${d.tempat} yang bekerja sebagai ${d.jabatan} terhitung sejak tanggal ${tglPanjang(d.mulaiKerja)}${lama ? `, dengan masa kerja ${lama},` : ""} dan sampai surat ini diterbitkan masih aktif bekerja.`;
   return d.perpanjangan
-    ? [aktif, `Hubungan kerja tersebut diperpanjang berdasarkan ${kontrak}. Masa kerja yang bersangkutan tetap dihitung sejak tanggal pertama kali bekerja sebagaimana disebutkan di atas.`]
+    ? [aktif, `Hubungan kerja tersebut dilanjutkan berdasarkan ${kontrak}. Masa kerja yang bersangkutan tetap dihitung sejak tanggal pertama kali bekerja sebagaimana disebutkan di atas.`]
     : [aktif, `Hubungan kerja tersebut didasarkan pada ${kontrak}.`];
 }
 

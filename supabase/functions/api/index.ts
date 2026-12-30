@@ -253,15 +253,20 @@ function nilaiKontrak(p: any, s: Record<string, string>, tgl: string, baru = fal
     ttl: `${p.tempat_lahir || "-"}, ${tglPanjang(p.tgl_lahir || "")}`, jenis_kelamin: p.jenis_kelamin === "L" ? "Laki-laki" : p.jenis_kelamin === "P" ? "Perempuan" : "-", alamat: p.alamat, no_hp: p.no_hp, email: p.email, bank: p.nama_bank, rekening: p.no_rekening,
     jabatan: p.jabatan || "Staf", tugas_jabatan: tugasJabatan(p.jabatan || ""), gaji: p.gaji || "sesuai kesepakatan dengan PIHAK PERTAMA",
     mulai: tglPanjang(mulai), selesai: tglPanjang(selesai),
+    // Hanya untuk staf yang sudah bekerja sebelum kontrak berlaku. Staf memilih bulan dan tahun; tanggal lengkap hanya bila dipastikan admin.
+    mulai_kerja_lama: p.tgl_mulai_kerja && p.tgl_mulai_kerja < mulai ? (p.tgl_mulai_oleh === "admin" ? tglPanjang(p.tgl_mulai_kerja) : "bulan " + tglPanjang(p.tgl_mulai_kerja).replace(/^\d+ /, "")) : "",
     shift_siang: `${sh.Siang[0]}–${sh.Siang[1]}`, shift_malam: `${sh.Malam[0]}–${sh.Malam[1]}`,
     jatah_libur: String(+(s.jatah_libur || 2)), toleransi: String(+(s.toleransi_menit || 0)),
   };
 }
 function teksKontrak(p: any, s: Record<string, string>, tgl: string, baru = false) {
   const v = nilaiKontrak(p, s, tgl, baru);
+  // Ayat tentang masa kerja sebelumnya dihapus dari kontrak staf yang benar-benar baru.
+  const teksK = s.kontrak_teks?.trim() ? s.kontrak_teks : KONTRAK_DEFAULT;
+  const kontrakStaf = v.mulai_kerja_lama ? teksK : teksK.split("\n").filter((x) => !x.includes("{mulai_kerja_lama}")).join("\n");
   return {
     judul: teks(s.kontrak_judul, 80) || "PERJANJIAN KERJA", periode: v.periode, tempat: v.tempat, alamat_usaha: alamatUsaha(s), pemilik: v.pemilik,
-    kontrak: isiTemplate(s.kontrak_teks?.trim() ? s.kontrak_teks : KONTRAK_DEFAULT, v),
+    kontrak: isiTemplate(kontrakStaf, v),
     peraturan: isiTemplate(s.peraturan_teks?.trim() ? s.peraturan_teks : PERATURAN_DEFAULT, v),
   };
 }
@@ -713,7 +718,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
     const email = cekEmail(b.email);
     if (!email) gagal("Alamat email tidak valid. Contoh: nama@gmail.com");
     const dd = await bacaDataDiri(b, null, true);
-    return { wajib: true, ...teksKontrak({ nama, no_hp: hp, email, ...dd, ...jabatanDariStaf(b) }, s, sekarang().tgl, true) };
+    return { wajib: true, ...teksKontrak({ nama, no_hp: hp, email, ...dd, ...mulaiDariStaf(b), ...jabatanDariStaf(b) }, s, sekarang().tgl, true) };
   },
 
   // Staf mengunduh Surat Keterangan Kerja miliknya sendiri.

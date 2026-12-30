@@ -696,7 +696,7 @@ async function pasangKontrak(d) {
   const box = document.getElementById('cardKontrak'); if (!box) return;
   let k;
   try { k = await A('admin_kontrak', { aksi: 'pengaturan' }); } catch (err) { document.getElementById('kStatus').textContent = err.message; return; }
-  const KUNCI = ['alamat_usaha', 'nama', 'id_staf', 'nik', 'ttl', 'jenis_kelamin', 'alamat', 'no_hp', 'email', 'jabatan', 'tugas_jabatan', 'gaji', 'bank', 'rekening', 'tanggal', 'mulai', 'selesai', 'tempat', 'pemilik', 'periode', 'shift_siang', 'shift_malam', 'jatah_libur', 'toleransi'];
+  const KUNCI = ['alamat_usaha', 'nama', 'id_staf', 'nik', 'ttl', 'jenis_kelamin', 'alamat', 'no_hp', 'email', 'jabatan', 'tugas_jabatan', 'gaji', 'bank', 'rekening', 'tanggal', 'mulai', 'selesai', 'mulai_kerja_lama', 'tempat', 'pemilik', 'periode', 'shift_siang', 'shift_malam', 'jatah_libur', 'toleransi'];
   document.getElementById('kStatus').outerHTML = `
     ${k.email_siap ? '' : '<div class="alert warn small">Email pengirim belum disiapkan, jadi tombol Kirim email di Arsip Kontrak belum bisa mengirim PDF. Kontrak tetap tersimpan dan bisa dikirim setelah sandi aplikasi Gmail diisi.</div>'}
     <label class="switch"><input type="checkbox" id="k_buka" ${k.buka ? 'checked' : ''}><span></span> Buka daftar ulang & kontrak untuk staf</label>
@@ -712,7 +712,7 @@ async function pasangKontrak(d) {
     <label>Alamat usaha (tampil di kop kontrak)<textarea id="k_alamat" rows="2" maxlength="200" placeholder="Jalan, kelurahan, kecamatan, kota">${e(k.alamat_usaha)}</textarea></label>
     <label>Isi kontrak<textarea id="k_teks" rows="14" class="mono">${e(k.kontrak)}</textarea></label>
     <label>Peraturan kerja (dokumen terpisah dari kontrak)<textarea id="k_aturan" rows="10" class="mono">${e(k.peraturan)}</textarea></label>
-    <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan diisi di menu Pegawai › Ubah. Gaji tidak dicantumkan di kontrak bawaan. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal berlaku (mis. 1 Januari 2027 sampai 31 Desember 2027). Staf baru yang mendaftar setelah tanggal berlaku mendapat kontrak sejak tanggal pendaftarannya.</p>
+    <p class="muted small">Kata dalam kurung kurawal diisi otomatis per staf: ${KUNCI.map(x => `<code>{${x}}</code>`).join(' ')}. Jabatan diisi di menu Pegawai › Ubah. Gaji tidak dicantumkan di kontrak bawaan. Baris yang memuat <code>{mulai_kerja_lama}</code> hanya muncul di kontrak staf yang sudah bekerja sebelum kontrak berlaku. Jika kosong berakhir, kontrak berlaku 1 tahun sejak tanggal berlaku (mis. 1 Januari 2027 sampai 31 Desember 2027). Staf baru yang mendaftar setelah tanggal berlaku mendapat kontrak sejak tanggal pendaftarannya.</p>
     <div class="lap-aksi">
       <button type="button" class="btn primary" id="kSimpan">Simpan pengaturan kontrak</button>
       <select id="kPeg">${d.pegawai.filter(p => !p.pending).map(p => `<option value="${p.id}">${e(p.nama)}</option>`).join('')}</select>
