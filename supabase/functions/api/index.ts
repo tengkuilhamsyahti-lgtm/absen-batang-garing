@@ -446,6 +446,8 @@ function dataSuratPdf(s: Record<string, string>, v: { tanggal: string; nomor: st
 }
 const keDataUrl = (bin: Uint8Array) => { let x = ""; for (let i = 0; i < bin.length; i += 0x8000) x += String.fromCharCode(...bin.subarray(i, i + 0x8000)); return "data:application/pdf;base64," + btoa(x); };
 
+// Gaji dibayar setelah bulan kerja selesai: slip pembayaran Januari memakai rekap absen Desember.
+const bulanSebelum = (ym: string) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
 // Rekap absen satu staf untuk satu bulan ("2026-12"), dilampirkan saat slip gaji dikirim lewat email.
 async function lampiranRekapAbsen(pegawaiId: number, periode: string, s: Record<string, string>) {
   const p: any = await q(db.from("pegawai").select("id,nama,id_staf,created_at").eq("id", pegawaiId).maybeSingle());
@@ -1256,7 +1258,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const perluRekap = r.jenis === "gaji" && r.kategori === "Slip Gaji", rekapDiPdf = perluRekap && r.data?.rekap_absen === true;
         let rekap: Awaited<ReturnType<typeof lampiranRekapAbsen>> = null;
         if (perluRekap && !rekapDiPdf && !b.tanpa_rekap) {
-          rekap = r.pegawai_id && r.periode ? await lampiranRekapAbsen(r.pegawai_id, r.periode, s) : null;
+          rekap = r.pegawai_id && r.periode ? await lampiranRekapAbsen(r.pegawai_id, r.data?.rekap_periode || bulanSebelum(r.periode), s) : null;
           if (!rekap) return { tanpa_rekap: true, pesan: `Rekap absen tidak ditemukan karena slip ${r.tujuan} tidak terkait dengan pegawai di Absen.` };
         }
         const isi = rekap || rekapDiPdf ? "Slip gaji dan rekap absen terlampir." : "Dokumen terlampir.";
@@ -1315,7 +1317,7 @@ const AKSI: Record<string, (b: any, c: Ctx) => Promise<unknown>> = {
         const baris = {
           jenis: "gaji", kategori, nomor, tanggal: tglSlip, periode, perihal: `${kategori} ${teks(b.periode_label, 40) || periode}`, tujuan: p?.nama || nama, pegawai_id: p?.id ?? null,
           file_path: f.path, file_tipe: f.tipe, file_ukuran: f.ukuran, file_nama: teks(b.file_nama, 120) || `Slip-Gaji-${periode}-${namaFileAman(nama)}.pdf`, sumber: "penggajian", dibuat_oleh: await admin(),
-          data: { gaji_bersih: num(b.gaji_bersih), penghasilan: num(b.penghasilan), potongan: num(b.potongan), rekap_absen: b.rekap_absen === true, id_staf: p?.id_staf || idStaf || null, email: email || p?.email || null, revisi: (lama?.data?.revisi ?? 0) + (lama && !sama ? 1 : 0), nomor_lama: [...(lama?.data?.nomor_lama ?? []), ...(lama && !sama ? [lama.nomor] : [])].slice(-10) },
+          data: { gaji_bersih: num(b.gaji_bersih), penghasilan: num(b.penghasilan), potongan: num(b.potongan), rekap_absen: b.rekap_absen === true, rekap_periode: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(b.rekap_periode)) ? b.rekap_periode : null, id_staf: p?.id_staf || idStaf || null, email: email || p?.email || null, revisi: (lama?.data?.revisi ?? 0) + (lama && !sama ? 1 : 0), nomor_lama: [...(lama?.data?.nomor_lama ?? []), ...(lama && !sama ? [lama.nomor] : [])].slice(-10) },
         };
         if (lama) {
           await q(db.from("surat").update({ ...baris, diubah_at: new Date().toISOString() }).eq("id", lama.id));
