@@ -475,3 +475,10 @@ a.chip{text-decoration:none!important}
   .mode-admin table.list td:first-child{flex-wrap:wrap;gap:.15rem .5rem}
   .mode-admin table.list td:first-child>br{display:none}
 }
+
+/* Isi ulang data diri & pencocokan nama dengan KTP */
+.in-nama{text-transform:uppercase}.in-nama::placeholder{text-transform:none}
+.nama-besar{font-size:1.2rem;font-weight:800;text-align:center;padding:.7rem;border:2px solid var(--brand);border-radius:12px;margin:.6rem 0;overflow-wrap:anywhere}
+.dlg-nama .btn+.btn{margin-top:.5rem}.dlg-nama img{max-height:38vh;object-fit:contain}
+.dlg-ulang{display:flex;flex-direction:column;gap:.5rem}.dlg-ulang h2,.dlg-ulang p{margin:0}.dlg-ulang p{font-weight:400}.dlg-ulang p.nama-besar{font-weight:800}
+.isi-ulang{border:2px solid #dc2626;background:#fef2f2;margin-bottom:1rem}
